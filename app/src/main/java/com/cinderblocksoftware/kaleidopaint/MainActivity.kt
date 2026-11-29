@@ -17,6 +17,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -179,307 +180,325 @@ fun DrawingScreen(
     }
     var canvasReady by remember { mutableStateOf(false) }
     val canvas = remember { CanvasView(context, document, onSave) { revision++ } }
-    val activity = context as ComponentActivity
-    DisposableEffect(canvas) {
-        val observer = LifecycleEventObserver { _, event ->
-            when (event) {
-                Lifecycle.Event.ON_RESUME -> {
-                    canvas.onResume()
-                    canvas.requestRender()
-                }
-                Lifecycle.Event.ON_PAUSE -> canvas.onPause()
-                else -> Unit
-            }
-        }
-        activity.lifecycle.addObserver(observer)
-        onDispose {
-            activity.lifecycle.removeObserver(observer)
-            canvas.onPause()
-        }
-    }
-    // Reading revision subscribes this toolbar to changes made by the native view.
-    val group =
-        synchronized(document) {
-            revision
-            document.itsWallpaperGroup
-        }
-    val undo = synchronized(document) { document.itsUndoManager?.canUndo == true }
-    val redo = synchronized(document) { document.itsUndoManager?.canRedo == true }
-    fun update(operation: () -> Unit) {
-        synchronized(document) { operation() }
-        revision++
-        canvas.requestRender()
-        onSave()
-    }
-    if (preparingImage) WorkingOverlay()
-    var shapeStart by remember { mutableStateOf<UnitCellShape?>(null) }
-    if (settingsPanel == EditorDialog.SHAPE)
-        CellShapeControls(
-            initial = synchronized(document) { document.getUnitCellShape() },
-            rigidity = group.torusGroup.itsRigidity,
-            onDismiss = {
-                val start = shapeStart
-                settingsPanel = null
-                canvas.previewShape = false
-                update {
-                    val end = document.getUnitCellShape()
-                    if (start != null && start != end) document.changeUnitCellShape(start, end)
-                }
-                shapeStart = null
-            },
-            onChange = { shape ->
-                update {
-                    document.setUnitCellShape(shape)
-                    document.changeCount++
-                }
-            },
-        )
-    val hit = synchronized(document) { document.itsControlHandleHit }
-    var widthGesture by remember { mutableStateOf<Pair<List<Brushstroke>, Double>?>(null) }
-    fun selectedWidth(value: Double, matching: Boolean, finished: Boolean) {
-        update {
-            val selected = hit?.itsElement as? Brushstroke
-            if (selected != null) {
-                if (widthGesture == null)
-                    widthGesture =
-                        (if (matching)
-                            document.itsElements.filterIsInstance<Brushstroke>().filter {
-                                it.itsThickness == selected.itsThickness
-                            }
-                        else listOf(selected)) to selected.itsThickness
-                val (affected, start) = widthGesture!!
-                affected.forEach { it.itsThickness = value }
-                document.changeCount++
-                if (finished) {
-                    if (start != value) document.changeThickness(affected, start, value)
-                    widthGesture = null
+    var sampleRequest by remember { mutableStateOf<((LinearDisplayP3Color?) -> Unit)?>(null) }
+    CompositionLocalProvider(
+        LocalColorSampler provides { callback -> sampleRequest = callback },
+        LocalColorSampling provides (sampleRequest != null),
+    ) {
+        val activity = context as ComponentActivity
+        DisposableEffect(canvas) {
+            val observer = LifecycleEventObserver { _, event ->
+                when (event) {
+                    Lifecycle.Event.ON_RESUME -> {
+                        canvas.onResume()
+                        canvas.requestRender()
+                    }
+                    Lifecycle.Event.ON_PAUSE -> canvas.onPause()
+                    else -> Unit
                 }
             }
-        }
-    }
-    fun dismissSelection() {
-        val pending = widthGesture
-        if (pending != null) selectedWidth(pending.first.first().itsThickness, false, true)
-        update { document.itsControlHandleHit = null }
-    }
-    val settleEdits by rememberUpdatedState {
-        synchronized(document) {
-            widthGesture?.let { (affected, start) ->
-                val end = affected.firstOrNull()?.itsThickness
-                if (end != null && start != end) document.changeThickness(affected, start, end)
+            activity.lifecycle.addObserver(observer)
+            onDispose {
+                activity.lifecycle.removeObserver(observer)
+                canvas.onPause()
             }
-            widthGesture = null
-            shapeStart?.let { start ->
-                val end = document.getUnitCellShape()
-                if (start != end) document.changeUnitCellShape(start, end)
-            }
-            shapeStart = null
         }
-        onSave()
-    }
-    DisposableEffect(document) { onDispose { settleEdits() } }
-    if (hit != null && colorPanel == null) {
-        ElementControls(
-            document = document,
-            revision = revision,
-            hit = hit,
-            onDismiss = ::dismissSelection,
-            onColor = { color, matching ->
-                update {
-                    document.changeElementAppearance(
-                        element = hit.itsElement,
-                        color = color,
-                        matchingColor = matching,
-                    )
-                }
-            },
-            onWidth = ::selectedWidth,
-            onDelete = { matching ->
-                update {
-                    val old = document.itsElements.toList()
-                    val keep = old.filter {
-                        if (matching) !it.itsColor.isAlmostTheSameAs(hit.itsElement.itsColor)
-                        else it !== hit.itsElement
-                    }
-                    document.changeElementArray(old, keep)
-                    document.itsControlHandleHit = null
-                }
-            },
-            onNodeType = {
-                update {
-                    val curve = hit.itsElement as? Curve
-                    val node = hit.itsNode
-                    if (curve != null && node != null)
-                        document.changeSplineNodeType(
-                            curve,
-                            node,
-                            node.itsNodeType,
-                            if (node.itsNodeType == SplineNodeType.corner) SplineNodeType.smooth
-                            else SplineNodeType.corner,
-                        )
-                }
-            },
-            onSplitNode = {
-                update {
-                    val curve = hit.itsElement as? Curve
-                    val node = hit.itsNode
-                    if (curve != null && node != null) {
-                        val (a, b) = curve.itsSpline.splitNode(node)
-                        document.splitSplineNode(curve, node, a, b)
-                    }
-                    document.itsControlHandleHit = null
-                }
-            },
-            onDeleteNode = {
-                update {
-                    val curve = hit.itsElement as? Curve
-                    val node = hit.itsNode
-                    if (curve != null && node != null && curve.itsSpline.itsNodes.size > 2)
-                        document.deleteSplineNode(curve, node)
-                    document.itsControlHandleHit = null
-                }
-            },
-        )
-    }
-    colorPanel?.let { target ->
-        ColorControls(
-            title =
-                stringResource(
-                    when (target) {
-                        ColorTarget.FILL -> R.string.fill_color
-                        ColorTarget.BRUSH -> R.string.brush_color
-                        else -> R.string.background
-                    }
-                ),
-            initial =
-                synchronized(document) {
-                    when (target) {
-                        ColorTarget.FILL -> document.itsFillColor
-                        ColorTarget.BRUSH -> document.itsBrushColor
-                        else -> document.itsBackgroundColor
-                    }
-                },
-            onDismiss = { colorPanel = null },
-            onChange =
-                if (target == ColorTarget.BACKGROUND) null
-                else
-                    { color ->
-                        update {
-                            if (target == ColorTarget.BRUSH) document.itsBrushColor = color
-                            else document.itsFillColor = color
-                        }
-                    },
-            onApply = { color ->
-                colorPanel = null
-                update {
-                    when (target) {
-                        ColorTarget.FILL -> document.itsFillColor = color
-                        ColorTarget.BRUSH -> document.itsBrushColor = color
-                        else ->
-                            if (document.itsBackgroundColor != color)
-                                document.changeBackgroundColor(color)
-                    }
-                }
-            },
-        )
-    }
-    Box(Modifier.fillMaxSize()) {
-        AndroidView(
-            factory = { canvas },
-            modifier = Modifier.fillMaxSize(),
-            update = { view ->
-                view.onSurfaceReady = { canvasReady = true }
-                view.previewShape = settingsPanel == EditorDialog.SHAPE
-            },
-        )
-        if (canvasReady)
-            FloatingEditorChrome(
-                document,
-                drawingName,
-                revision,
-                undo,
-                redo,
-                onAction = { action ->
-                    when (action) {
-                        EditorAction.ABOUT -> onAbout()
-                        EditorAction.SHAPE -> {
-                            shapeStart = synchronized(document) { document.getUnitCellShape() }
-                            settingsPanel = EditorDialog.SHAPE
-                        }
-                        else ->
-                            update {
-                                when (action) {
-                                    EditorAction.UNDO -> document.itsUndoManager?.undo()
-                                    EditorAction.REDO -> document.itsUndoManager?.redo()
-                                    EditorAction.DRAW,
-                                    EditorAction.EDIT -> {
-                                        document.itsControlHandleHit = null
-                                        document.itsTouchMode =
-                                            if (action == EditorAction.EDIT) TouchMode.edit
-                                            else TouchMode.draw
-                                    }
-                                    EditorAction.LOCK -> {
-                                        document.itsContentIsLocked = !document.itsContentIsLocked
-                                        document.itsControlHandleHit = null
-                                    }
-                                    EditorAction.GUIDES ->
-                                        document.itsShowSingularitiesFlag =
-                                            !document.itsShowSingularitiesFlag
-                                    EditorAction.COLORS ->
-                                        document.itsColorBySymmetryFlag =
-                                            !document.itsColorBySymmetryFlag
-                                    EditorAction.SHAPE,
-                                    EditorAction.ABOUT -> Unit
-                                    EditorAction.REALIGN ->
-                                        document.changeUnitCellPlacement(
-                                            document.itsUnitCellPlacement,
-                                            UnitCellPlacement(document.itsWallpaperGroup),
-                                        )
-                                }
-                            }
-                    }
-                },
-                onColor = { colorPanel = it },
-                onPaletteColor = { target, color ->
+        // Reading revision subscribes this toolbar to changes made by the native view.
+        val group =
+            synchronized(document) {
+                revision
+                document.itsWallpaperGroup
+            }
+        val undo = synchronized(document) { document.itsUndoManager?.canUndo == true }
+        val redo = synchronized(document) { document.itsUndoManager?.canRedo == true }
+        fun update(operation: () -> Unit) {
+            synchronized(document) { operation() }
+            revision++
+            canvas.requestRender()
+            onSave()
+        }
+        if (preparingImage) WorkingOverlay()
+        var shapeStart by remember { mutableStateOf<UnitCellShape?>(null) }
+        if (settingsPanel == EditorDialog.SHAPE)
+            CellShapeControls(
+                initial = synchronized(document) { document.getUnitCellShape() },
+                rigidity = group.torusGroup.itsRigidity,
+                onDismiss = {
+                    val start = shapeStart
+                    settingsPanel = null
+                    canvas.previewShape = false
                     update {
-                        when (target) {
-                            ColorTarget.BRUSH -> document.itsBrushColor = color
-                            ColorTarget.FILL -> document.itsFillColor = color
-                            ColorTarget.BACKGROUND -> document.changeBackgroundColor(color)
-                        }
+                        val end = document.getUnitCellShape()
+                        if (start != null && start != end) document.changeUnitCellShape(start, end)
                     }
+                    shapeStart = null
                 },
-                onGroup = { choice ->
+                onChange = { shape ->
                     update {
-                        if (choice != document.itsWallpaperGroup)
-                            document.changeWallpaperGroup(choice, UnitCellPlacement(choice))
-                    }
-                },
-                onWidth = { value -> update { document.itsBrushThickness = value } },
-                onSmoothing = { value -> update { document.itsSmoothingTolerance = value } },
-                onFile = onFileAction,
-                maximumExportSize = canvas.maximumExportDimension,
-                onPreview = { options, callback ->
-                    canvas.exportPng(options.rectangle, options.size, options.transparent, callback)
-                },
-                onExport = { options, share ->
-                    preparingImage = true
-                    canvas.exportPng(options.rectangle, options.size, options.transparent) { result
-                        ->
-                        preparingImage = false
-                        result.fold(
-                            onSuccess = { onImage(it, share) },
-                            onFailure = {
-                                android.widget.Toast.makeText(
-                                        context,
-                                        R.string.file_operation_failed,
-                                        android.widget.Toast.LENGTH_LONG,
-                                    )
-                                    .show()
-                            },
-                        )
+                        document.setUnitCellShape(shape)
+                        document.changeCount++
                     }
                 },
             )
+        val hit = synchronized(document) { document.itsControlHandleHit }
+        var widthGesture by remember { mutableStateOf<Pair<List<Brushstroke>, Double>?>(null) }
+        fun selectedWidth(value: Double, matching: Boolean, finished: Boolean) {
+            update {
+                val selected = hit?.itsElement as? Brushstroke
+                if (selected != null) {
+                    if (widthGesture == null)
+                        widthGesture =
+                            (if (matching)
+                                document.itsElements.filterIsInstance<Brushstroke>().filter {
+                                    it.itsThickness == selected.itsThickness
+                                }
+                            else listOf(selected)) to selected.itsThickness
+                    val (affected, start) = widthGesture!!
+                    affected.forEach { it.itsThickness = value }
+                    document.changeCount++
+                    if (finished) {
+                        if (start != value) document.changeThickness(affected, start, value)
+                        widthGesture = null
+                    }
+                }
+            }
+        }
+        fun dismissSelection() {
+            val pending = widthGesture
+            if (pending != null) selectedWidth(pending.first.first().itsThickness, false, true)
+            update { document.itsControlHandleHit = null }
+        }
+        val settleEdits by rememberUpdatedState {
+            synchronized(document) {
+                widthGesture?.let { (affected, start) ->
+                    val end = affected.firstOrNull()?.itsThickness
+                    if (end != null && start != end) document.changeThickness(affected, start, end)
+                }
+                widthGesture = null
+                shapeStart?.let { start ->
+                    val end = document.getUnitCellShape()
+                    if (start != end) document.changeUnitCellShape(start, end)
+                }
+                shapeStart = null
+            }
+            onSave()
+        }
+        DisposableEffect(document) { onDispose { settleEdits() } }
+        if (hit != null && colorPanel == null) {
+            ElementControls(
+                document = document,
+                revision = revision,
+                hit = hit,
+                onDismiss = ::dismissSelection,
+                onColor = { color, matching ->
+                    update {
+                        document.changeElementAppearance(
+                            element = hit.itsElement,
+                            color = color,
+                            matchingColor = matching,
+                        )
+                    }
+                },
+                onWidth = ::selectedWidth,
+                onDelete = { matching ->
+                    update {
+                        val old = document.itsElements.toList()
+                        val keep = old.filter {
+                            if (matching) !it.itsColor.isAlmostTheSameAs(hit.itsElement.itsColor)
+                            else it !== hit.itsElement
+                        }
+                        document.changeElementArray(old, keep)
+                        document.itsControlHandleHit = null
+                    }
+                },
+                onNodeType = {
+                    update {
+                        val curve = hit.itsElement as? Curve
+                        val node = hit.itsNode
+                        if (curve != null && node != null)
+                            document.changeSplineNodeType(
+                                curve,
+                                node,
+                                node.itsNodeType,
+                                if (node.itsNodeType == SplineNodeType.corner) SplineNodeType.smooth
+                                else SplineNodeType.corner,
+                            )
+                    }
+                },
+                onSplitNode = {
+                    update {
+                        val curve = hit.itsElement as? Curve
+                        val node = hit.itsNode
+                        if (curve != null && node != null) {
+                            val (a, b) = curve.itsSpline.splitNode(node)
+                            document.splitSplineNode(curve, node, a, b)
+                        }
+                        document.itsControlHandleHit = null
+                    }
+                },
+                onDeleteNode = {
+                    update {
+                        val curve = hit.itsElement as? Curve
+                        val node = hit.itsNode
+                        if (curve != null && node != null && curve.itsSpline.itsNodes.size > 2)
+                            document.deleteSplineNode(curve, node)
+                        document.itsControlHandleHit = null
+                    }
+                },
+            )
+        }
+        colorPanel?.let { target ->
+            ColorControls(
+                title =
+                    stringResource(
+                        when (target) {
+                            ColorTarget.FILL -> R.string.fill_color
+                            ColorTarget.BRUSH -> R.string.brush_color
+                            else -> R.string.background
+                        }
+                    ),
+                initial =
+                    synchronized(document) {
+                        when (target) {
+                            ColorTarget.FILL -> document.itsFillColor
+                            ColorTarget.BRUSH -> document.itsBrushColor
+                            else -> document.itsBackgroundColor
+                        }
+                    },
+                onDismiss = { colorPanel = null },
+                onChange =
+                    if (target == ColorTarget.BACKGROUND) null
+                    else
+                        { color ->
+                            update {
+                                if (target == ColorTarget.BRUSH) document.itsBrushColor = color
+                                else document.itsFillColor = color
+                            }
+                        },
+                onApply = { color ->
+                    colorPanel = null
+                    update {
+                        when (target) {
+                            ColorTarget.FILL -> document.itsFillColor = color
+                            ColorTarget.BRUSH -> document.itsBrushColor = color
+                            else ->
+                                if (document.itsBackgroundColor != color)
+                                    document.changeBackgroundColor(color)
+                        }
+                    }
+                },
+            )
+        }
+        Box(Modifier.fillMaxSize()) {
+            AndroidView(
+                factory = { canvas },
+                modifier = Modifier.fillMaxSize(),
+                update = { view ->
+                    view.onSurfaceReady = { canvasReady = true }
+                    view.previewShape = settingsPanel == EditorDialog.SHAPE
+                },
+            )
+            if (canvasReady)
+                FloatingEditorChrome(
+                    document,
+                    drawingName,
+                    revision,
+                    undo,
+                    redo,
+                    onAction = { action ->
+                        when (action) {
+                            EditorAction.ABOUT -> onAbout()
+                            EditorAction.SHAPE -> {
+                                shapeStart = synchronized(document) { document.getUnitCellShape() }
+                                settingsPanel = EditorDialog.SHAPE
+                            }
+                            else ->
+                                update {
+                                    when (action) {
+                                        EditorAction.UNDO -> document.itsUndoManager?.undo()
+                                        EditorAction.REDO -> document.itsUndoManager?.redo()
+                                        EditorAction.DRAW,
+                                        EditorAction.EDIT -> {
+                                            document.itsControlHandleHit = null
+                                            document.itsTouchMode =
+                                                if (action == EditorAction.EDIT) TouchMode.edit
+                                                else TouchMode.draw
+                                        }
+                                        EditorAction.LOCK -> {
+                                            document.itsContentIsLocked =
+                                                !document.itsContentIsLocked
+                                            document.itsControlHandleHit = null
+                                        }
+                                        EditorAction.GUIDES ->
+                                            document.itsShowSingularitiesFlag =
+                                                !document.itsShowSingularitiesFlag
+                                        EditorAction.COLORS ->
+                                            document.itsColorBySymmetryFlag =
+                                                !document.itsColorBySymmetryFlag
+                                        EditorAction.SHAPE,
+                                        EditorAction.ABOUT -> Unit
+                                        EditorAction.REALIGN ->
+                                            document.changeUnitCellPlacement(
+                                                document.itsUnitCellPlacement,
+                                                UnitCellPlacement(document.itsWallpaperGroup),
+                                            )
+                                    }
+                                }
+                        }
+                    },
+                    onColor = { colorPanel = it },
+                    onPaletteColor = { target, color ->
+                        update {
+                            when (target) {
+                                ColorTarget.BRUSH -> document.itsBrushColor = color
+                                ColorTarget.FILL -> document.itsFillColor = color
+                                ColorTarget.BACKGROUND -> document.changeBackgroundColor(color)
+                            }
+                        }
+                    },
+                    onGroup = { choice ->
+                        update {
+                            if (choice != document.itsWallpaperGroup)
+                                document.changeWallpaperGroup(choice, UnitCellPlacement(choice))
+                        }
+                    },
+                    onWidth = { value -> update { document.itsBrushThickness = value } },
+                    onSmoothing = { value -> update { document.itsSmoothingTolerance = value } },
+                    onFile = onFileAction,
+                    maximumExportSize = canvas.maximumExportDimension,
+                    onPreview = { options, callback ->
+                        canvas.exportPng(
+                            options.rectangle,
+                            options.size,
+                            options.transparent,
+                            callback,
+                        )
+                    },
+                    onExport = { options, share ->
+                        preparingImage = true
+                        canvas.exportPng(options.rectangle, options.size, options.transparent) {
+                            result ->
+                            preparingImage = false
+                            result.fold(
+                                onSuccess = { onImage(it, share) },
+                                onFailure = {
+                                    android.widget.Toast.makeText(
+                                            context,
+                                            R.string.file_operation_failed,
+                                            android.widget.Toast.LENGTH_LONG,
+                                        )
+                                        .show()
+                                },
+                            )
+                        }
+                    },
+                )
+            sampleRequest?.let { callback ->
+                ColorSamplingOverlay(canvas) { color ->
+                    sampleRequest = null
+                    callback(color)
+                }
+            }
+        }
     }
 }

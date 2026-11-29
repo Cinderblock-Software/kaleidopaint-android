@@ -128,4 +128,12 @@
     <string name="library_search">"Zoeken"</string>
     <string name="library_date">"Datum"</string>
     <string name="library_name">"Naam"</string>
+    <string name="color_eyedropper">"Pipet"</string>
+    <string name="color_pick_instruction">"Tik op een kleur in de tekening"</string>
+    <string name="color_add">"Voeg kleur toe"</string>
+    <string name="color_favorite">"Opgeslagen kleur, Display P3 #%1$s"</string>
+    <string name="color_red">"Rood"</string>
+    <string name="color_green">"Groen"</string>
+    <string name="color_blue">"Blauw"</string>
+    <string name="color_sample_failed">"Deze kleur kon niet worden gekozen. Probeer het opnieuw."</string>
 </resources>

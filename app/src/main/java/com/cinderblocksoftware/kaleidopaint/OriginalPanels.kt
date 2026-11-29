@@ -28,6 +28,7 @@ internal fun OriginalPanelSheet(
     onDismiss: () -> Unit,
     content: @Composable BoxScope.() -> Unit,
 ) {
+    if (LocalColorSampling.current) return
     Dialog(
         onDismissRequest = onDismiss,
         properties =

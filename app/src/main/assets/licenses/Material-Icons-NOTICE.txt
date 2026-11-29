@@ -1,0 +1,4 @@
+Material Design Colorize icon by Google, Apache License 2.0.
+Source: https://github.com/google/material-design-icons/blob/master/src/image/colorize/materialicons/24px.svg
+Adapted from SVG to Android VectorDrawable; path unchanged.
+License: Material-Icons-Apache-2.0.txt

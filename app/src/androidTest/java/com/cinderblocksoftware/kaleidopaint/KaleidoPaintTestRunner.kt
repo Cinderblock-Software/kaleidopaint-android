@@ -24,6 +24,7 @@ class KaleidoPaintTestRunner : Instrumentation() {
                     "review" -> ReviewChecks.run(this)
                     "gpu-fill" -> GpuFillChecks.run()
                     "gpu-render" -> GpuRenderChecks.run(this)
+                    "picker" -> ColorPickerChecks.run(this)
                     "export" -> {
                         ExportChecks.run(this)
                         "GLES preview, transparency, 4096 output and document preservation: PASS"

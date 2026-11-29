@@ -128,4 +128,12 @@
     <string name="library_search">"Buscar"</string>
     <string name="library_date">"Fecha"</string>
     <string name="library_name">"Nombre"</string>
+    <string name="color_eyedropper">"Cuentagotas"</string>
+    <string name="color_pick_instruction">"Toca un color del dibujo"</string>
+    <string name="color_add">"Añadir color"</string>
+    <string name="color_favorite">"Color guardado, Display P3 #%1$s"</string>
+    <string name="color_red">"Rojo"</string>
+    <string name="color_green">"Verde"</string>
+    <string name="color_blue">"Azul"</string>
+    <string name="color_sample_failed">"No se pudo tomar este color. Inténtalo de nuevo."</string>
 </resources>

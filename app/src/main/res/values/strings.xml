@@ -141,4 +141,12 @@
     <string name="library_search">"Search"</string>
     <string name="library_date">"Date"</string>
     <string name="library_name">"Name"</string>
+    <string name="color_eyedropper">"Eyedropper"</string>
+    <string name="color_pick_instruction">"Tap a color in the drawing"</string>
+    <string name="color_add">"Add color"</string>
+    <string name="color_favorite">"Saved color, Display P3 #%1$s"</string>
+    <string name="color_red">"Red"</string>
+    <string name="color_green">"Green"</string>
+    <string name="color_blue">"Blue"</string>
+    <string name="color_sample_failed">"Could not sample this color. Try again."</string>
 </resources>

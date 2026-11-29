@@ -3,11 +3,17 @@
 package com.cinderblocksoftware.kaleidopaint
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Rect
 import android.opengl.GLSurfaceView
+import android.os.Handler
+import android.os.Looper
 import android.view.MotionEvent
+import android.view.PixelCopy
 import android.view.ViewConfiguration
 import com.cinderblocksoftware.kaleidopaint.geometry.DisplayPoint
 import com.cinderblocksoftware.kaleidopaint.geometry.KaleidoPaintDocument
+import com.cinderblocksoftware.kaleidopaint.geometry.LinearDisplayP3Color
 import com.cinderblocksoftware.kaleidopaint.geometry.TouchMode
 import com.cinderblocksoftware.kaleidopaint.geometry.navigateWithTwoFingers
 import kotlin.math.hypot
@@ -21,6 +27,38 @@ class CanvasView(
 ) : GLSurfaceView(context) {
     companion object {
         private val imageWorker = java.util.concurrent.Executors.newSingleThreadExecutor()
+    }
+
+    /** Read one pixel from the sRGB drawing surface, excluding all Compose controls. */
+    internal fun sampleColor(
+        x: Int,
+        y: Int,
+        callback: (LinearDisplayP3Color?) -> Unit,
+    ) {
+        if (!holder.surface.isValid || x !in 0 until width || y !in 0 until height) {
+            callback(null)
+            return
+        }
+        val bitmap = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
+        try {
+            PixelCopy.request(
+                this,
+                Rect(x, y, x + 1, y + 1),
+                bitmap,
+                { result ->
+                    val color =
+                        if (result == PixelCopy.SUCCESS)
+                            fromSRGBHex("%06X".format(bitmap.getPixel(0, 0) and 0xffffff))
+                        else null
+                    bitmap.recycle()
+                    callback(color)
+                },
+                Handler(Looper.getMainLooper()),
+            )
+        } catch (_: IllegalArgumentException) {
+            bitmap.recycle()
+            callback(null)
+        }
     }
 
     private val recovery = RenderRecovery()
@@ -325,7 +363,7 @@ class CanvasView(
                         onSuccess = { runCatching { it.pngBytes() } },
                         onFailure = { Result.failure(it) },
                     )
-                android.os.Handler(android.os.Looper.getMainLooper()).post { onResult(result) }
+                Handler(Looper.getMainLooper()).post { onResult(result) }
             }
         }
     }

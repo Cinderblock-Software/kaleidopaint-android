@@ -46,3 +46,11 @@ library_create|Dokument erstellen|Crear documento|Créer un document|Crea docume
 library_search|Suchen|Buscar|Rechercher|Cerca|検索|Zoeken|Pesquisar|Поиск|搜索|搜尋|بحث
 library_date|Datum|Fecha|Date|Data|日付|Datum|Data|Дата|日期|日期|التاريخ
 library_name|Name|Nombre|Nom|Nome|名前|Naam|Nome|Имя|名称|名稱|الاسم
+color_eyedropper|Pipette|Cuentagotas|Pipette|Contagocce|スポイト|Pipet|Conta-gotas|Пипетка|吸管|滴管|القطّارة
+color_pick_instruction|Tippe auf eine Farbe in der Zeichnung|Toca un color del dibujo|Touchez une couleur du dessin|Tocca un colore nel disegno|描画内の色をタップ|Tik op een kleur in de tekening|Toque numa cor do desenho|Коснитесь цвета на рисунке|轻点绘图中的颜色|點一下繪圖中的顏色|اضغط على لون في الرسم
+color_add|Farbe hinzufügen|Añadir color|Ajouter une couleur|Aggiungi colore|色を追加|Voeg kleur toe|Adicionar cor|Добавить цвет|添加颜色|加入顏色|إضافة لون
+color_favorite|Gespeicherte Farbe, Display P3 #%1$s|Color guardado, Display P3 #%1$s|Couleur enregistrée, Display P3 #%1$s|Colore salvato, Display P3 #%1$s|保存した色、Display P3 #%1$s|Opgeslagen kleur, Display P3 #%1$s|Cor guardada, Display P3 #%1$s|Сохранённый цвет, Display P3 #%1$s|已存颜色，Display P3 #%1$s|已存顏色，Display P3 #%1$s|لون محفوظ، Display P3 #%1$s
+color_red|Rot|Rojo|Rouge|Rosso|赤|Rood|Vermelho|Красный|红色|紅色|أحمر
+color_green|Grün|Verde|Vert|Verde|緑|Groen|Verde|Зелёный|绿色|綠色|أخضر
+color_blue|Blau|Azul|Bleu|Blu|青|Blauw|Azul|Синий|蓝色|藍色|أزرق
+color_sample_failed|Diese Farbe konnte nicht aufgenommen werden. Versuche es erneut.|No se pudo tomar este color. Inténtalo de nuevo.|Impossible de prélever cette couleur. Réessayez.|Impossibile campionare questo colore. Riprova.|この色を取得できませんでした。もう一度お試しください。|Deze kleur kon niet worden gekozen. Probeer het opnieuw.|Não foi possível obter esta cor. Tente novamente.|Не удалось взять этот цвет. Повторите попытку.|无法拾取此颜色。请重试。|無法擷取此顏色。請再試一次。|تعذّر التقاط هذا اللون. حاول مجددًا.

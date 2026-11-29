@@ -128,4 +128,12 @@
     <string name="library_search">"検索"</string>
     <string name="library_date">"日付"</string>
     <string name="library_name">"名前"</string>
+    <string name="color_eyedropper">"スポイト"</string>
+    <string name="color_pick_instruction">"描画内の色をタップ"</string>
+    <string name="color_add">"色を追加"</string>
+    <string name="color_favorite">"保存した色、Display P3 #%1$s"</string>
+    <string name="color_red">"赤"</string>
+    <string name="color_green">"緑"</string>
+    <string name="color_blue">"青"</string>
+    <string name="color_sample_failed">"この色を取得できませんでした。もう一度お試しください。"</string>
 </resources>

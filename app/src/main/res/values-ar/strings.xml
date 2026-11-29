@@ -128,4 +128,12 @@
     <string name="library_search">"بحث"</string>
     <string name="library_date">"التاريخ"</string>
     <string name="library_name">"الاسم"</string>
+    <string name="color_eyedropper">"القطّارة"</string>
+    <string name="color_pick_instruction">"اضغط على لون في الرسم"</string>
+    <string name="color_add">"إضافة لون"</string>
+    <string name="color_favorite">"لون محفوظ، Display P3 #%1$s"</string>
+    <string name="color_red">"أحمر"</string>
+    <string name="color_green">"أخضر"</string>
+    <string name="color_blue">"أزرق"</string>
+    <string name="color_sample_failed">"تعذّر التقاط هذا اللون. حاول مجددًا."</string>
 </resources>

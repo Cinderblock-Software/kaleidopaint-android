@@ -128,4 +128,12 @@
     <string name="library_search">"搜索"</string>
     <string name="library_date">"日期"</string>
     <string name="library_name">"名称"</string>
+    <string name="color_eyedropper">"吸管"</string>
+    <string name="color_pick_instruction">"轻点绘图中的颜色"</string>
+    <string name="color_add">"添加颜色"</string>
+    <string name="color_favorite">"已存颜色，Display P3 #%1$s"</string>
+    <string name="color_red">"红色"</string>
+    <string name="color_green">"绿色"</string>
+    <string name="color_blue">"蓝色"</string>
+    <string name="color_sample_failed">"无法拾取此颜色。请重试。"</string>
 </resources>

@@ -22,7 +22,9 @@ internal fun EditorSheet(
     confirmButton: @Composable () -> Unit,
     dismissButton: @Composable () -> Unit = {},
     closeLabel: String? = null,
+    leadingIcon: (@Composable () -> Unit)? = null,
 ) {
+    if (LocalColorSampling.current) return
     val maxHeight = (LocalConfiguration.current.screenHeightDp * .9f).dp
     Dialog(
         onDismissRequest = onDismissRequest,
@@ -42,6 +44,7 @@ internal fun EditorSheet(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
+                        leadingIcon?.invoke()
                         Box(Modifier.weight(1f)) { title() }
                         GlyphButton(
                             "close",

@@ -128,4 +128,12 @@
     <string name="library_search">"Поиск"</string>
     <string name="library_date">"Дата"</string>
     <string name="library_name">"Имя"</string>
+    <string name="color_eyedropper">"Пипетка"</string>
+    <string name="color_pick_instruction">"Коснитесь цвета на рисунке"</string>
+    <string name="color_add">"Добавить цвет"</string>
+    <string name="color_favorite">"Сохранённый цвет, Display P3 #%1$s"</string>
+    <string name="color_red">"Красный"</string>
+    <string name="color_green">"Зелёный"</string>
+    <string name="color_blue">"Синий"</string>
+    <string name="color_sample_failed">"Не удалось взять этот цвет. Повторите попытку."</string>
 </resources>

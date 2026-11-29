@@ -128,4 +128,12 @@
     <string name="library_search">"Suchen"</string>
     <string name="library_date">"Datum"</string>
     <string name="library_name">"Name"</string>
+    <string name="color_eyedropper">"Pipette"</string>
+    <string name="color_pick_instruction">"Tippe auf eine Farbe in der Zeichnung"</string>
+    <string name="color_add">"Farbe hinzufügen"</string>
+    <string name="color_favorite">"Gespeicherte Farbe, Display P3 #%1$s"</string>
+    <string name="color_red">"Rot"</string>
+    <string name="color_green">"Grün"</string>
+    <string name="color_blue">"Blau"</string>
+    <string name="color_sample_failed">"Diese Farbe konnte nicht aufgenommen werden. Versuche es erneut."</string>
 </resources>

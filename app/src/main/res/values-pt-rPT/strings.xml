@@ -128,4 +128,12 @@
     <string name="library_search">"Pesquisar"</string>
     <string name="library_date">"Data"</string>
     <string name="library_name">"Nome"</string>
+    <string name="color_eyedropper">"Conta-gotas"</string>
+    <string name="color_pick_instruction">"Toque numa cor do desenho"</string>
+    <string name="color_add">"Adicionar cor"</string>
+    <string name="color_favorite">"Cor guardada, Display P3 #%1$s"</string>
+    <string name="color_red">"Vermelho"</string>
+    <string name="color_green">"Verde"</string>
+    <string name="color_blue">"Azul"</string>
+    <string name="color_sample_failed">"Não foi possível obter esta cor. Tente novamente."</string>
 </resources>

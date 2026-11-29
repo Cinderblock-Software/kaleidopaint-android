@@ -128,4 +128,12 @@
     <string name="library_search">"Cerca"</string>
     <string name="library_date">"Data"</string>
     <string name="library_name">"Nome"</string>
+    <string name="color_eyedropper">"Contagocce"</string>
+    <string name="color_pick_instruction">"Tocca un colore nel disegno"</string>
+    <string name="color_add">"Aggiungi colore"</string>
+    <string name="color_favorite">"Colore salvato, Display P3 #%1$s"</string>
+    <string name="color_red">"Rosso"</string>
+    <string name="color_green">"Verde"</string>
+    <string name="color_blue">"Blu"</string>
+    <string name="color_sample_failed">"Impossibile campionare questo colore. Riprova."</string>
 </resources>

@@ -21,6 +21,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.*
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.*
@@ -336,8 +337,14 @@ internal fun FloatingEditorChrome(
         panel = null
         files = false
     }
+    val sampling = LocalColorSampling.current
     CompositionLocalProvider(LocalCanvasColor provides document.itsBackgroundColor) {
-        BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding().padding(8.dp)) {
+        BoxWithConstraints(
+            Modifier.fillMaxSize()
+                .then(if (sampling) Modifier.graphicsLayer { alpha = 0f } else Modifier)
+                .safeDrawingPadding()
+                .padding(8.dp)
+        ) {
             val landscape = maxWidth > maxHeight
             val barBottom = if (landscape) 48.dp else 52.dp
             Row(
