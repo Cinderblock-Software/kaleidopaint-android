@@ -30,10 +30,13 @@ import com.cinderblocksoftware.kaleidopaint.geometry.*
 import kotlin.math.*
 
 internal val EditorBlue = Color(0xFF0088FF)
+private val LocalCanvasColor = staticCompositionLocalOf { LinearDisplayP3Color(1.0, 1.0, 1.0, 1.0) }
 
 /** Original white islands, blue controls and 16-point rounding, over the full canvas. */
 @Composable
 internal fun ChromeFrame(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    val canvas = LocalCanvasColor.current
+    val needsBorder = (canvas.r + canvas.g + canvas.b) / 3.0 > 0.9375
     Surface(
         modifier =
             modifier.pointerInput(Unit) {
@@ -42,7 +45,7 @@ internal fun ChromeFrame(modifier: Modifier = Modifier, content: @Composable () 
         color = Color.White,
         contentColor = Color.Black,
         shape = RoundedCornerShape(16.dp),
-        border = BorderStroke(1.dp, Color(0xFFABABAF)),
+        border = if (needsBorder) BorderStroke(1.dp, Color.Gray) else null,
     ) {
         content()
     }
@@ -227,6 +230,12 @@ internal fun EditorGlyph(
                     path(10f, 9f, 10f, 18f)
                     path(14f, 9f, 14f, 18f)
                 }
+                "minus",
+                "plus" -> {
+                    drawCircle(color, 9f, Offset(12f, 12f), style = stroke)
+                    path(7f, 12f, 17f, 12f)
+                    if (kind == "plus") path(12f, 7f, 12f, 17f)
+                }
                 "close" -> {
                     path(5f, 5f, 19f, 19f)
                     path(19f, 5f, 5f, 19f)
@@ -239,6 +248,7 @@ internal fun EditorGlyph(
 @Composable
 internal fun FloatingEditorChrome(
     document: KaleidoPaintDocument,
+    drawingName: String,
     revision: Int,
     undo: Boolean,
     redo: Boolean,
@@ -271,9 +281,42 @@ internal fun FloatingEditorChrome(
         )
     }
     revision // Subscribe to mutations from the native canvas.
-    var panel by remember { mutableStateOf<ChromePanel?>(null) }
+    val session =
+        remember(context) {
+            androidx.lifecycle
+                .ViewModelProvider(context as androidx.activity.ComponentActivity)[
+                    EditorSession::class.java]
+        }
+    var panel by remember {
+        mutableStateOf<ChromePanel?>(
+            if (session.quickStartHelpPending && document.itsTouchMode == TouchMode.draw)
+                ChromePanel.QUICK_START
+            else null
+        )
+    }
+    LaunchedEffect(panel) {
+        if (panel == ChromePanel.QUICK_START) session.quickStartHelpPending = false
+        if (panel == ChromePanel.EDITOR_HELP) session.editorHelpPending = false
+    }
     var brushPrevious by remember { mutableStateOf(false) }
     var fillPrevious by remember { mutableStateOf(false) }
+    var backgroundPrevious by remember { mutableStateOf(false) }
+    var widthPrevious by remember { mutableStateOf(false) }
+    var backgroundDraft by
+        remember(document.itsBackgroundColor) { mutableStateOf(document.itsBackgroundColor) }
+    var pickingBackground by remember { mutableStateOf(false) }
+    var lockPrompt by remember { mutableStateOf(false) }
+    if (pickingBackground)
+        ColorControls(
+            stringResource(R.string.background),
+            backgroundDraft,
+            onDismiss = { pickingBackground = false },
+            onChange = { backgroundDraft = it },
+            onApply = {
+                backgroundDraft = it
+                pickingBackground = false
+            },
+        )
     var files by remember { mutableStateOf(false) }
     val locked = document.itsContentIsLocked
     val editing = document.itsTouchMode == TouchMode.edit
@@ -284,6 +327,8 @@ internal fun FloatingEditorChrome(
     val config = LocalConfiguration.current
     val bidi = BidiFormatter.getInstance(config.layoutDirection == View.LAYOUT_DIRECTION_RTL)
     fun toggle(value: ChromePanel) {
+        if (value == ChromePanel.BACKGROUND || panel == ChromePanel.BACKGROUND)
+            backgroundDraft = document.itsBackgroundColor
         panel = if (panel == value) null else value
         files = false
     }
@@ -291,504 +336,583 @@ internal fun FloatingEditorChrome(
         panel = null
         files = false
     }
-    BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding().padding(8.dp)) {
-        val landscape = maxWidth > maxHeight
-        val barBottom = if (landscape) 48.dp else 52.dp
-        Row(
-            Modifier.align(Alignment.TopStart),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Box(Modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = .9f))) {
-                GlyphButton(
-                    "back",
-                    stringResource(R.string.saved_drawings),
-                    onClick = {
-                        panel = null
-                        onFile(FileAction.LIBRARY)
-                    },
-                )
-            }
-            Box {
-                Row(
-                    Modifier.clip(RoundedCornerShape(12.dp))
-                        .background(Color.White.copy(alpha = .9f))
-                        .clickable {
-                            files = !files
+    CompositionLocalProvider(LocalCanvasColor provides document.itsBackgroundColor) {
+        BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding().padding(8.dp)) {
+            val landscape = maxWidth > maxHeight
+            val barBottom = if (landscape) 48.dp else 52.dp
+            Row(
+                Modifier.align(Alignment.TopStart),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Box(
+                    Modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = .9f))
+                ) {
+                    GlyphButton(
+                        "back",
+                        stringResource(R.string.back),
+                        onClick = {
                             panel = null
-                        }
-                        .padding(horizontal = 8.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        stringResource(R.string.drawing_name_default),
-                        color = Color.Black,
-                        style = MaterialTheme.typography.titleMedium,
+                            onFile(FileAction.LIBRARY)
+                        },
                     )
-                    EditorGlyph("chevron", modifier = Modifier.size(20.dp))
                 }
-                DropdownMenu(
-                    expanded = files,
-                    onDismissRequest = { files = false },
-                    containerColor = Color.White,
-                ) {
-                    listOf(
-                            FileAction.NEW to R.string.new_drawing,
-                            FileAction.LIBRARY to R.string.saved_drawings,
-                            FileAction.SNAPSHOT to R.string.keep_copy,
-                            FileAction.OPEN to R.string.open_drawing,
-                            FileAction.SAVE to R.string.save_drawing,
+                Box {
+                    Row(
+                        Modifier.clip(RoundedCornerShape(12.dp))
+                            .background(Color.White.copy(alpha = .9f))
+                            .clickable {
+                                files = !files
+                                panel = null
+                            }
+                            .padding(horizontal = 8.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            drawingName,
+                            modifier = Modifier.widthIn(max = 220.dp),
+                            maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            color = Color.Black,
+                            style = MaterialTheme.typography.titleMedium,
                         )
-                        .forEach { (action, label) ->
-                            DropdownMenuItem(
-                                text = { Text(stringResource(label)) },
-                                onClick = {
-                                    files = false
-                                    onFile(action)
-                                },
-                            )
-                        }
-                    // The original hides drawing tools in Edit/locked mode; keep
-                    // non-mutating export reachable through document actions.
-                    if (editing || locked)
+                        EditorGlyph("chevron", modifier = Modifier.size(20.dp))
+                    }
+                    DropdownMenu(
+                        expanded = files,
+                        onDismissRequest = { files = false },
+                        containerColor = Color.White,
+                    ) {
                         listOf(
-                                Triple(false, false, R.string.export_image),
-                                Triple(true, false, R.string.export_tile),
-                                Triple(false, true, R.string.share_image),
+                                FileAction.RENAME to R.string.library_rename,
+                                FileAction.SAVE to R.string.save_drawing,
                             )
-                            .forEach { (tile, share, label) ->
+                            .forEach { (action, label) ->
                                 DropdownMenuItem(
                                     text = { Text(stringResource(label)) },
                                     onClick = {
                                         files = false
-                                        onExport(exportSettings.copy(rectangle = tile), share)
+                                        onFile(action)
                                     },
                                 )
                             }
-                    DropdownMenuItem(
-                        enabled = !locked,
-                        text = { Text(stringResource(R.string.clear_drawing)) },
+                    }
+                }
+            }
+            if (!locked)
+                ChromeFrame(Modifier.align(Alignment.TopCenter).padding(top = 52.dp)) {
+                    Row(Modifier.padding(5.dp)) {
+                        GlyphButton(
+                            "undo",
+                            stringResource(R.string.undo),
+                            undo,
+                            onClick = { onAction(EditorAction.UNDO) },
+                        )
+                        GlyphButton(
+                            "redo",
+                            stringResource(R.string.redo),
+                            redo,
+                            onClick = { onAction(EditorAction.REDO) },
+                        )
+                    }
+                }
+            ChromeFrame(Modifier.align(Alignment.TopEnd).padding(top = 52.dp)) {
+                Box(Modifier.padding(5.dp)) {
+                    GlyphButton(
+                        if (locked) "lock" else "unlock",
+                        stringResource(
+                            if (locked) R.string.unlock else R.string.lock_drawing,
+                            drawingName,
+                        ),
                         onClick = {
-                            files = false
-                            onAction(EditorAction.CLEAR)
+                            panel = null
+                            lockPrompt = true
                         },
                     )
                 }
             }
-        }
-        if (!locked)
-            ChromeFrame(Modifier.align(Alignment.TopCenter).padding(top = 52.dp)) {
-                Row(Modifier.padding(5.dp)) {
-                    GlyphButton(
-                        "undo",
-                        stringResource(R.string.undo),
-                        undo,
-                        onClick = { onAction(EditorAction.UNDO) },
-                    )
-                    GlyphButton(
-                        "redo",
-                        stringResource(R.string.redo),
-                        redo,
-                        onClick = { onAction(EditorAction.REDO) },
-                    )
-                }
-            }
-        ChromeFrame(Modifier.align(Alignment.TopEnd).padding(top = 52.dp)) {
-            Box(Modifier.padding(5.dp)) {
-                GlyphButton(
-                    if (locked) "lock" else "unlock",
-                    stringResource(
-                        if (locked) R.string.unlock else R.string.lock_drawing,
-                        stringResource(R.string.drawing_name_default),
-                    ),
-                    onClick = {
-                        panel = null
-                        onAction(EditorAction.LOCK)
-                    },
-                )
-            }
-        }
-        if (!locked && !editing) {
-            ChromeFrame(Modifier.align(Alignment.BottomStart)) {
-                Column(Modifier.padding(5.dp)) {
-                    GlyphButton(
-                        "brush",
-                        stringResource(R.string.brush),
-                        selected = panel == ChromePanel.BRUSH,
-                        tint = display(document.itsBrushColor),
-                        onClick = { toggle(ChromePanel.BRUSH) },
-                    )
-                    GlyphButton(
-                        "fill",
-                        stringResource(R.string.fill_color),
-                        selected = panel == ChromePanel.FILL,
-                        tint = display(document.itsFillColor),
-                        onClick = { toggle(ChromePanel.FILL) },
-                    )
-                    GlyphButton(
-                        "width",
-                        stringResource(R.string.brush_width),
-                        selected = panel == ChromePanel.WIDTH,
-                        onClick = { toggle(ChromePanel.WIDTH) },
-                    )
-                    GlyphButton(
-                        "smoothing",
-                        stringResource(R.string.line_smoothing),
-                        selected = panel == ChromePanel.SMOOTHING,
-                        onClick = { toggle(ChromePanel.SMOOTHING) },
-                    )
-                }
-            }
-            ChromeFrame(Modifier.align(Alignment.BottomEnd).padding(bottom = barBottom)) {
-                Column(Modifier.padding(5.dp)) {
-                    Box(
-                        Modifier.size(44.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(
-                                if (panel == ChromePanel.BACKGROUND) Color(0xFFE0E0E0)
-                                else Color.Transparent
-                            )
-                            .clickable(role = Role.Button) { toggle(ChromePanel.BACKGROUND) }
-                            .semantics { contentDescription = backgroundLabel },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Box(
-                            Modifier.size(25.dp)
-                                .background(
-                                    display(document.itsBackgroundColor),
-                                    RoundedCornerShape(4.dp),
-                                )
-                                .border(1.dp, Color.Gray, RoundedCornerShape(4.dp))
-                        )
-                    }
-                    Box(
-                        Modifier.size(44.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(
-                                if (panel == ChromePanel.SYMMETRY) Color(0xFFE0E0E0)
-                                else Color.Transparent
-                            )
-                            .clickable(role = Role.Button) { toggle(ChromePanel.SYMMETRY) }
-                            .semantics { contentDescription = contextSymmetry }
-                    ) {
-                        Icon(
-                            painterResource(groupArtwork(group, true)),
-                            null,
-                            tint = EditorBlue,
-                            modifier = Modifier.size(30.dp).align(Alignment.Center),
-                        )
-                    }
-                    GlyphButton(
-                        "share",
-                        stringResource(R.string.share_image),
-                        selected = panel == ChromePanel.EXPORT,
-                        onClick = { toggle(ChromePanel.EXPORT) },
-                    )
-                }
-            }
-        }
-        if (!locked)
-            ChromeFrame(Modifier.align(Alignment.BottomCenter)) {
-                Row(
-                    Modifier.padding(6.dp).background(Color(0xFFEEEEF0), RoundedCornerShape(14.dp))
+            if (lockPrompt) {
+                androidx.compose.ui.window.Popup(
+                    alignment = Alignment.TopEnd,
+                    offset =
+                        androidx.compose.ui.unit.IntOffset(
+                            0,
+                            with(androidx.compose.ui.platform.LocalDensity.current) {
+                                110.dp.roundToPx()
+                            },
+                        ),
+                    onDismissRequest = { lockPrompt = false },
+                    properties = androidx.compose.ui.window.PopupProperties(focusable = true),
                 ) {
-                    for (mode in listOf(TouchMode.draw, TouchMode.edit)) {
-                        val chosen = mode == document.itsTouchMode
-                        Text(
-                            stringResource(
-                                if (mode == TouchMode.draw) R.string.draw_mode
-                                else R.string.edit_mode
-                            ),
-                            color = Color.Black,
-                            style = MaterialTheme.typography.bodyMedium,
-                            modifier =
-                                Modifier.clip(RoundedCornerShape(12.dp))
-                                    .background(if (chosen) Color.White else Color.Transparent)
-                                    .clickable(role = Role.Tab) {
-                                        panel = null
-                                        onAction(
-                                            if (mode == TouchMode.draw) EditorAction.DRAW
-                                            else EditorAction.EDIT
-                                        )
-                                    }
-                                    .semantics { selected = chosen }
-                                    .padding(horizontal = 13.dp, vertical = 8.dp),
-                        )
-                    }
-                }
-            }
-        ChromeFrame(Modifier.align(Alignment.BottomEnd)) {
-            Box(Modifier.padding(5.dp)) {
-                GlyphButton(
-                    "help",
-                    stringResource(R.string.help),
-                    selected = panel == ChromePanel.HELP,
-                    onClick = { toggle(ChromePanel.HELP) },
-                )
-            }
-        }
-        panel?.let { active ->
-            val maxPanelHeight = (maxHeight - 164.dp).coerceAtLeast(100.dp)
-            val wide =
-                active in
-                    listOf(
-                        ChromePanel.SYMMETRY,
-                        ChromePanel.WIDTH,
-                        ChromePanel.SMOOTHING,
-                        ChromePanel.EXPORT,
-                    )
-            ChromeFrame(
-                Modifier.align(Alignment.BottomCenter)
-                    .padding(bottom = 62.dp)
-                    .widthIn(max = if (wide) 340.dp else 300.dp)
-                    .fillMaxWidth(if (wide) .92f else .64f)
-                    .heightIn(max = maxPanelHeight)
-            ) {
-                Column(
-                    Modifier.verticalScroll(rememberScrollState()).padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    when (active) {
-                        ChromePanel.BRUSH,
-                        ChromePanel.FILL,
-                        ChromePanel.BACKGROUND -> {
-                            val label =
+                    ChromeFrame {
+                        TextButton(
+                            onClick = {
+                                lockPrompt = false
+                                onAction(EditorAction.LOCK)
+                            }
+                        ) {
+                            Text(
                                 stringResource(
-                                    when (active) {
-                                        ChromePanel.BRUSH -> R.string.brush_color
-                                        ChromePanel.FILL -> R.string.fill_color
-                                        else -> R.string.background
-                                    }
+                                    if (locked) R.string.unlock else R.string.lock_drawing,
+                                    drawingName,
+                                ),
+                                color = if (locked) Color(0xFFFF3B30) else EditorBlue,
+                            )
+                        }
+                    }
+                }
+            }
+            if (!locked && !editing) {
+                ChromeFrame(Modifier.align(Alignment.BottomStart)) {
+                    Column(Modifier.padding(5.dp)) {
+                        GlyphButton(
+                            "brush",
+                            stringResource(R.string.brush),
+                            selected = panel == ChromePanel.BRUSH,
+                            tint = display(document.itsBrushColor),
+                            onClick = { toggle(ChromePanel.BRUSH) },
+                        )
+                        GlyphButton(
+                            "fill",
+                            stringResource(R.string.fill_color),
+                            selected = panel == ChromePanel.FILL,
+                            tint = display(document.itsFillColor),
+                            onClick = { toggle(ChromePanel.FILL) },
+                        )
+                        GlyphButton(
+                            "width",
+                            stringResource(R.string.brush_width),
+                            selected = panel == ChromePanel.WIDTH,
+                            onClick = { toggle(ChromePanel.WIDTH) },
+                        )
+                        GlyphButton(
+                            "smoothing",
+                            stringResource(R.string.line_smoothing),
+                            selected = panel == ChromePanel.SMOOTHING,
+                            onClick = { toggle(ChromePanel.SMOOTHING) },
+                        )
+                    }
+                }
+                ChromeFrame(Modifier.align(Alignment.BottomEnd).padding(bottom = barBottom)) {
+                    Column(Modifier.padding(5.dp)) {
+                        Box(
+                            Modifier.size(44.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(
+                                    if (panel == ChromePanel.BACKGROUND) Color(0xFFE0E0E0)
+                                    else Color.Transparent
                                 )
-                            val color =
-                                when (active) {
-                                    ChromePanel.BRUSH -> document.itsBrushColor
-                                    ChromePanel.FILL -> document.itsFillColor
-                                    else -> document.itsBackgroundColor
-                                }
-                            val previous =
-                                if (active == ChromePanel.BRUSH) brushPrevious else fillPrevious
-                            if (active != ChromePanel.BACKGROUND)
+                                .clickable(role = Role.Button) { toggle(ChromePanel.BACKGROUND) }
+                                .semantics { contentDescription = backgroundLabel },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Box(
+                                Modifier.size(25.dp)
+                                    .background(
+                                        display(document.itsBackgroundColor),
+                                        RoundedCornerShape(4.dp),
+                                    )
+                                    .border(1.dp, Color.Gray, RoundedCornerShape(4.dp))
+                            )
+                        }
+                        Box(
+                            Modifier.size(44.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(
+                                    if (panel == ChromePanel.SYMMETRY) Color(0xFFE0E0E0)
+                                    else Color.Transparent
+                                )
+                                .clickable(role = Role.Button) { toggle(ChromePanel.SYMMETRY) }
+                                .semantics { contentDescription = contextSymmetry }
+                        ) {
+                            Icon(
+                                painterResource(groupArtwork(group, true)),
+                                null,
+                                tint = EditorBlue,
+                                modifier = Modifier.size(30.dp).align(Alignment.Center),
+                            )
+                        }
+                        GlyphButton(
+                            "share",
+                            stringResource(R.string.share_image),
+                            selected = panel == ChromePanel.EXPORT,
+                            onClick = { toggle(ChromePanel.EXPORT) },
+                        )
+                    }
+                }
+            }
+            if (!locked)
+                ChromeFrame(Modifier.align(Alignment.BottomCenter)) {
+                    Row(
+                        Modifier.padding(6.dp)
+                            .background(Color(0xFFEEEEF0), RoundedCornerShape(14.dp))
+                    ) {
+                        for (mode in listOf(TouchMode.draw, TouchMode.edit)) {
+                            val chosen = mode == document.itsTouchMode
+                            Text(
+                                stringResource(
+                                    if (mode == TouchMode.draw) R.string.draw_mode
+                                    else R.string.edit_mode
+                                ),
+                                color = Color.Black,
+                                style = MaterialTheme.typography.bodyMedium,
+                                modifier =
+                                    Modifier.clip(RoundedCornerShape(12.dp))
+                                        .background(if (chosen) Color.White else Color.Transparent)
+                                        .clickable(role = Role.Tab) {
+                                            panel = null
+                                            onAction(
+                                                if (mode == TouchMode.draw) EditorAction.DRAW
+                                                else EditorAction.EDIT
+                                            )
+                                            if (mode == TouchMode.edit && session.editorHelpPending)
+                                                panel = ChromePanel.EDITOR_HELP
+                                        }
+                                        .semantics { selected = chosen }
+                                        .padding(horizontal = 13.dp, vertical = 8.dp),
+                            )
+                        }
+                    }
+                }
+            ChromeFrame(Modifier.align(Alignment.BottomEnd)) {
+                Box(Modifier.padding(5.dp)) {
+                    GlyphButton(
+                        "help",
+                        stringResource(R.string.help),
+                        selected = panel == ChromePanel.HELP,
+                        onClick = { toggle(ChromePanel.HELP) },
+                    )
+                }
+            }
+            panel?.let { active ->
+                val maxPanelHeight = (maxHeight - 164.dp).coerceAtLeast(100.dp)
+                val wide =
+                    active in
+                        listOf(
+                            ChromePanel.SYMMETRY,
+                            ChromePanel.WIDTH,
+                            ChromePanel.SMOOTHING,
+                            ChromePanel.EXPORT,
+                            ChromePanel.EDITOR_HELP,
+                            ChromePanel.TUTORIALS,
+                            ChromePanel.GALLERY,
+                            ChromePanel.TRANSLATORS,
+                        )
+                ChromeFrame(
+                    Modifier.align(
+                            if (active == ChromePanel.HELP) Alignment.BottomEnd
+                            else Alignment.BottomCenter
+                        )
+                        .padding(bottom = 62.dp)
+                        .widthIn(max = if (wide) 340.dp else 300.dp)
+                        .fillMaxWidth(if (wide) .92f else .64f)
+                        .heightIn(max = maxPanelHeight)
+                ) {
+                    Column(
+                        Modifier.verticalScroll(rememberScrollState()).padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        when (active) {
+                            ChromePanel.BRUSH,
+                            ChromePanel.FILL,
+                            ChromePanel.BACKGROUND -> {
+                                val label =
+                                    stringResource(
+                                        when (active) {
+                                            ChromePanel.BRUSH -> R.string.brush_color
+                                            ChromePanel.FILL -> R.string.fill_color
+                                            else -> R.string.background
+                                        }
+                                    )
+                                val color =
+                                    when (active) {
+                                        ChromePanel.BRUSH -> document.itsBrushColor
+                                        ChromePanel.FILL -> document.itsFillColor
+                                        else -> backgroundDraft
+                                    }
+                                val previous =
+                                    when (active) {
+                                        ChromePanel.BRUSH -> brushPrevious
+                                        ChromePanel.FILL -> fillPrevious
+                                        else -> backgroundPrevious
+                                    }
                                 OriginalModes(label, previous) {
-                                    if (active == ChromePanel.BRUSH) brushPrevious = it
-                                    else fillPrevious = it
+                                    when (active) {
+                                        ChromePanel.BRUSH -> brushPrevious = it
+                                        ChromePanel.FILL -> fillPrevious = it
+                                        else -> backgroundPrevious = it
+                                    }
                                 }
-                            if (active != ChromePanel.BACKGROUND && previous) {
-                                // Upstream ColorPalette: stable first-use order, exact values,
-                                // background last; brush/fill changes apply immediately without
-                                // undo.
-                                ExistingColors(
-                                    document.itsElements.map { it.itsColor } +
-                                        document.itsBackgroundColor,
-                                    color,
-                                ) {
-                                    onPaletteColor(checkNotNull(active.colorTarget), it)
+                                if (previous) {
+                                    // Upstream ColorPalette: stable first-use order, exact values,
+                                    // background last; brush/fill changes apply immediately without
+                                    // undo.
+                                    ExistingColors(
+                                        document.itsElements.map { it.itsColor } +
+                                            document.itsBackgroundColor,
+                                        color,
+                                    ) {
+                                        if (active == ChromePanel.BACKGROUND) backgroundDraft = it
+                                        else onPaletteColor(checkNotNull(active.colorTarget), it)
+                                    }
+                                } else
+                                    Row(
+                                        Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                    ) {
+                                        Text(label, Modifier.weight(1f))
+                                        ColorWell(color, stringResource(R.string.hex_color)) {
+                                            if (active == ChromePanel.BACKGROUND)
+                                                pickingBackground = true
+                                            else onColor(checkNotNull(active.colorTarget))
+                                        }
+                                    }
+                                if (active == ChromePanel.BACKGROUND) {
+                                    TextButton(
+                                        enabled = backgroundDraft != document.itsBackgroundColor,
+                                        onClick = {
+                                            onPaletteColor(ColorTarget.BACKGROUND, backgroundDraft)
+                                        },
+                                    ) {
+                                        Text(stringResource(R.string.apply), fontSize = 20.sp)
+                                    }
+                                    Row(
+                                        Modifier.width(128.dp)
+                                            .height(32.dp)
+                                            .clip(RoundedCornerShape(4.dp))
+                                    ) {
+                                        listOf(backgroundDraft, document.itsBackgroundColor)
+                                            .forEach { value ->
+                                                Box(
+                                                    Modifier.weight(1f)
+                                                        .fillMaxHeight()
+                                                        .background(value.toComposeColor())
+                                                )
+                                            }
+                                    }
                                 }
-                            } else
+                            }
+                            ChromePanel.WIDTH -> {
+                                val label = stringResource(R.string.brush_width)
+                                OriginalModes(label, widthPrevious) { widthPrevious = it }
                                 Row(
                                     Modifier.fillMaxWidth(),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween,
                                 ) {
-                                    Text(label, Modifier.weight(1f))
-                                    ColorWell(color, stringResource(R.string.hex_color)) {
-                                        onColor(checkNotNull(active.colorTarget))
+                                    Text(label)
+                                    Box(
+                                        Modifier.weight(1f).heightIn(min = 54.dp),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        val sample =
+                                            (16 * document.itsBrushThickness / gDefaultThickness)
+                                                .toFloat()
+                                        Box(
+                                            Modifier.size(sample.dp)
+                                                .background(
+                                                    document.itsBrushColor.toComposeColor(),
+                                                    RoundedCornerShape(50),
+                                                )
+                                        )
                                     }
                                 }
-                        }
-                        ChromePanel.WIDTH -> {
-                            Text(stringResource(R.string.brush_width))
-                            var width by remember {
-                                mutableFloatStateOf(log2(document.itsBrushThickness).toFloat())
-                            }
-                            Box(
-                                Modifier.align(Alignment.CenterHorizontally).size(54.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Canvas(Modifier.fillMaxSize()) {
-                                    drawCircle(
-                                        document.itsBrushColor.toComposeColor(),
-                                        radius =
-                                            (2.0.pow(width.toDouble()) * size.width * 8)
-                                                .toFloat()
-                                                .coerceIn(1f, size.width / 2),
+                                if (widthPrevious)
+                                    ThicknessPalette(
+                                        document.itsElements.filterIsInstance<Brushstroke>().map {
+                                            it.itsThickness
+                                        },
+                                        document.itsBrushThickness,
+                                        label,
+                                        onWidth,
                                     )
+                                else
+                                    OriginalSlider(
+                                        log2(document.itsBrushThickness / gDefaultThickness)
+                                            .toFloat(),
+                                        -2.8f..2f,
+                                        label,
+                                        Modifier.width(256.dp),
+                                        onChange = {
+                                            onWidth(gDefaultThickness * 2.0.pow(it.toDouble()))
+                                        },
+                                    )
+                            }
+                            ChromePanel.SMOOTHING -> {
+                                Text(stringResource(R.string.line_smoothing))
+                                val label = stringResource(R.string.line_smoothing)
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    SmoothedLineExample(true, display(document.itsBrushColor))
+                                    OriginalSlider(
+                                        document.itsSmoothingTolerance.toFloat(),
+                                        0.001f..0.016f,
+                                        label,
+                                        Modifier.weight(1f),
+                                        onChange = { onSmoothing(it.toDouble()) },
+                                    )
+                                    SmoothedLineExample(false, display(document.itsBrushColor))
                                 }
                             }
-                            val label = stringResource(R.string.brush_width)
-                            Slider(
-                                value = width.coerceIn(-9f, -2f),
-                                onValueChange = { width = it },
-                                onValueChangeFinished = { onWidth(2.0.pow(width.toDouble())) },
-                                valueRange = -9f..-2f,
-                                modifier = Modifier.semantics { contentDescription = label },
-                            )
-                        }
-                        ChromePanel.SMOOTHING -> {
-                            Text(stringResource(R.string.line_smoothing))
-                            var smooth by remember {
-                                mutableFloatStateOf(document.itsSmoothingTolerance.toFloat())
-                            }
-                            val label = stringResource(R.string.line_smoothing)
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                SmoothedLineExample(true, display(document.itsBrushColor))
-                                Slider(
-                                    value = smooth.coerceIn(.001f, .016f),
-                                    onValueChange = { smooth = it },
-                                    onValueChangeFinished = { onSmoothing(smooth.toDouble()) },
-                                    valueRange = 0.001f..0.016f,
-                                    modifier =
-                                        Modifier.weight(1f).semantics {
-                                            contentDescription = label
-                                        },
+                            ChromePanel.SYMMETRY -> {
+                                Text(
+                                    stringResource(R.string.symmetry_title),
+                                    modifier = Modifier.align(Alignment.CenterHorizontally),
                                 )
-                                SmoothedLineExample(false, display(document.itsBrushColor))
-                            }
-                        }
-                        ChromePanel.SYMMETRY -> {
-                            Text(
-                                stringResource(
-                                    R.string.symmetry_format,
-                                    bidi.unicodeWrap(
-                                        group.orbifoldName,
-                                        TextDirectionHeuristics.LTR,
-                                    ),
-                                ),
-                                modifier = Modifier.align(Alignment.CenterHorizontally),
-                            )
-                            val order =
-                                listOf(
-                                    WallpaperGroup.wpg2222,
-                                    WallpaperGroup.wpgS2222,
-                                    WallpaperGroup.wpg2S22,
-                                    WallpaperGroup.wpg333,
-                                    WallpaperGroup.wpgS333,
-                                    WallpaperGroup.wpg3S3,
-                                    WallpaperGroup.wpg442,
-                                    WallpaperGroup.wpgS442,
-                                    WallpaperGroup.wpg4S2,
-                                    WallpaperGroup.wpg632,
-                                    WallpaperGroup.wpgS632,
-                                    WallpaperGroup.wpg22S,
-                                    WallpaperGroup.wpg22X,
-                                    WallpaperGroup.wpgSS,
-                                    WallpaperGroup.wpgSX,
-                                    WallpaperGroup.wpgXX,
-                                    WallpaperGroup.wpgO,
-                                )
-                            val state =
-                                androidx.compose.foundation.lazy.rememberLazyListState(
-                                    initialFirstVisibleItemIndex =
-                                        order.indexOf(group).coerceIn(0, order.size - 4)
-                                )
-                            LazyRow(
-                                state = state,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                items(order) { choice ->
-                                    Column(
-                                        Modifier.width(64.dp)
-                                            .clickable(role = Role.Button) { onGroup(choice) }
-                                            .semantics { selected = choice == group },
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                    ) {
-                                        Image(
-                                            painterResource(groupArtwork(choice, false)),
-                                            null,
-                                            Modifier.size(64.dp)
-                                                .clip(RoundedCornerShape(16.dp))
-                                                .background(
-                                                    if (choice == group) EditorBlue else Color.White
-                                                )
-                                                .border(
-                                                    1.dp,
-                                                    Color(0xFF9999BF),
-                                                    RoundedCornerShape(16.dp),
-                                                ),
-                                        )
-                                        notation.nameOf(choice)?.let { name ->
-                                            Text(
-                                                bidi.unicodeWrap(
-                                                    name,
-                                                    TextDirectionHeuristics.LTR,
-                                                ),
-                                                color =
-                                                    if (choice == group) EditorBlue
-                                                    else Color.Black,
+                                val order =
+                                    listOf(
+                                        WallpaperGroup.wpg2222,
+                                        WallpaperGroup.wpgS2222,
+                                        WallpaperGroup.wpg2S22,
+                                        WallpaperGroup.wpg333,
+                                        WallpaperGroup.wpgS333,
+                                        WallpaperGroup.wpg3S3,
+                                        WallpaperGroup.wpg442,
+                                        WallpaperGroup.wpgS442,
+                                        WallpaperGroup.wpg4S2,
+                                        WallpaperGroup.wpg632,
+                                        WallpaperGroup.wpgS632,
+                                        WallpaperGroup.wpg22S,
+                                        WallpaperGroup.wpg22X,
+                                        WallpaperGroup.wpgSS,
+                                        WallpaperGroup.wpgSX,
+                                        WallpaperGroup.wpgXX,
+                                        WallpaperGroup.wpgO,
+                                    )
+                                val state =
+                                    androidx.compose.foundation.lazy.rememberLazyListState(
+                                        initialFirstVisibleItemIndex =
+                                            (order.indexOf(group) - 1).coerceIn(0, order.size - 4)
+                                    )
+                                LazyRow(
+                                    state = state,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    items(order) { choice ->
+                                        Column(
+                                            Modifier.width(64.dp)
+                                                .clickable(role = Role.Button) { onGroup(choice) }
+                                                .semantics { selected = choice == group },
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                        ) {
+                                            Image(
+                                                painterResource(groupArtwork(choice, false)),
+                                                null,
+                                                Modifier.size(64.dp)
+                                                    .clip(RoundedCornerShape(16.dp))
+                                                    .background(
+                                                        if (choice == group) EditorBlue
+                                                        else Color.White
+                                                    )
+                                                    .border(
+                                                        1.dp,
+                                                        Color(0xFF9999BF),
+                                                        RoundedCornerShape(16.dp),
+                                                    ),
                                             )
+                                            notation.nameOf(choice)?.let { name ->
+                                                Text(
+                                                    bidi.unicodeWrap(
+                                                        name,
+                                                        TextDirectionHeuristics.LTR,
+                                                    ),
+                                                    color =
+                                                        if (choice == group) EditorBlue
+                                                        else Color.Black,
+                                                )
+                                            }
                                         }
                                     }
                                 }
-                            }
-                            NotationPicker(notation) {
-                                notation = it
-                                it.save(editorPreferences)
-                            }
-                            ChromeToggle(
-                                stringResource(R.string.color_grid),
-                                document.itsShowSingularitiesFlag,
-                                stringResource(R.string.symmetry_guides),
-                            ) {
-                                onAction(EditorAction.GUIDES)
-                            }
-                            ChromeToggle(
-                                stringResource(R.string.color_by_symmetry),
-                                document.itsColorBySymmetryFlag,
-                            ) {
-                                onAction(EditorAction.COLORS)
-                            }
-                            Row(
-                                Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceEvenly,
-                            ) {
-                                TextButton(onClick = { onAction(EditorAction.REALIGN) }) {
-                                    Text(stringResource(R.string.realign))
+                                NotationPicker(notation) {
+                                    notation = it
+                                    it.save(editorPreferences)
                                 }
-                                TextButton(
-                                    enabled = group.torusGroup.itsRigidity != Rigidity.rigid,
-                                    onClick = { onAction(EditorAction.SHAPE) },
+                                ChromeToggle(
+                                    stringResource(R.string.color_grid),
+                                    document.itsShowSingularitiesFlag,
+                                    stringResource(R.string.symmetry_guides),
                                 ) {
-                                    Text(stringResource(R.string.aspect_ratio))
+                                    onAction(EditorAction.GUIDES)
+                                }
+                                ChromeToggle(
+                                    stringResource(R.string.color_by_symmetry),
+                                    document.itsColorBySymmetryFlag,
+                                ) {
+                                    onAction(EditorAction.COLORS)
+                                }
+                                Row(
+                                    Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceEvenly,
+                                ) {
+                                    TextButton(onClick = { onAction(EditorAction.REALIGN) }) {
+                                        Text(stringResource(R.string.realign))
+                                    }
+                                    TextButton(
+                                        enabled = group.torusGroup.itsRigidity != Rigidity.rigid,
+                                        onClick = { onAction(EditorAction.SHAPE) },
+                                    ) {
+                                        Text(stringResource(R.string.aspect_ratio))
+                                    }
                                 }
                             }
-                        }
-                        ChromePanel.EXPORT ->
-                            OriginalExportPanel(
-                                document,
-                                revision,
-                                exportSettings,
-                                maximumExportSize,
-                                onSettings = { next ->
-                                    exportSettings = next
-                                    exportPreferences
-                                        .edit()
-                                        .putInt("size", next.size)
-                                        .putBoolean("transparent", next.transparent)
-                                        .putBoolean("rectangle", next.rectangle)
-                                        .apply()
-                                },
-                                onExport = { options, share ->
-                                    panel = null
-                                    onExport(options, share)
-                                },
-                                onPreview = onPreview,
-                            )
-                        ChromePanel.HELP -> {
-                            TextButton(
-                                onClick = {
-                                    panel = null
-                                    onAction(EditorAction.HELP)
+                            ChromePanel.EXPORT ->
+                                OriginalExportPanel(
+                                    document,
+                                    revision,
+                                    exportSettings,
+                                    maximumExportSize,
+                                    onSettings = { next ->
+                                        exportSettings = next
+                                        exportPreferences
+                                            .edit()
+                                            .putInt("size", next.size)
+                                            .putBoolean("transparent", next.transparent)
+                                            .putBoolean("rectangle", next.rectangle)
+                                            .apply()
+                                    },
+                                    onExport = { options, share ->
+                                        panel = null
+                                        onExport(options, share)
+                                    },
+                                    onPreview = onPreview,
+                                )
+                            ChromePanel.QUICK_START,
+                            ChromePanel.EDITOR_HELP,
+                            ChromePanel.TUTORIALS,
+                            ChromePanel.GALLERY,
+                            ChromePanel.CONTACT,
+                            ChromePanel.TRANSLATORS -> OriginalHelpPage(active)
+                            ChromePanel.HELP -> {
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    for ((destination, label) in
+                                        listOf(
+                                            ChromePanel.QUICK_START to R.string.help_quick_start,
+                                            ChromePanel.EDITOR_HELP to R.string.help_editor_title,
+                                            ChromePanel.TUTORIALS to R.string.help_tutorials,
+                                            ChromePanel.GALLERY to R.string.help_gallery,
+                                            ChromePanel.CONTACT to R.string.help_contact,
+                                            ChromePanel.TRANSLATORS to R.string.help_translators,
+                                        )) {
+                                        Row(
+                                            Modifier.fillMaxWidth().clickable(role = Role.Button) {
+                                                panel = destination
+                                            },
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            EditorGlyph("help", modifier = Modifier.size(18.dp))
+                                            Spacer(Modifier.width(6.dp))
+                                            Text(stringResource(label), color = EditorBlue)
+                                        }
+                                    }
+                                    Row(
+                                        Modifier.fillMaxWidth().clickable(role = Role.Button) {
+                                            panel = null
+                                            onAction(EditorAction.ABOUT)
+                                        }
+                                    ) {
+                                        Text(stringResource(R.string.about), color = EditorBlue)
+                                    }
                                 }
-                            ) {
-                                Text(stringResource(R.string.help_editor_title))
-                            }
-                            TextButton(
-                                onClick = {
-                                    panel = null
-                                    onAction(EditorAction.ABOUT)
-                                }
-                            ) {
-                                Text(stringResource(R.string.about))
                             }
                         }
                     }
@@ -861,7 +985,7 @@ internal fun ColorWell(color: LinearDisplayP3Color, label: String, onClick: () -
 /** Original SmoothedLine shape, including its deliberately wiggly quadratic control points. */
 @Composable
 private fun SmoothedLineExample(wiggly: Boolean, color: Color) {
-    Canvas(Modifier.size(28.dp)) {
+    Canvas(Modifier.size(32.dp)) {
         // Note: A SwiftUI Path's origin sits at the upper left.
         // Choose the control points.
         val c =
@@ -890,6 +1014,6 @@ private fun SmoothedLineExample(wiggly: Boolean, color: Color) {
                     quadraticBezierTo(control.x, control.y, end.x, end.y)
                 }
             }
-        drawPath(path, color, style = Stroke(3.5.dp.toPx(), cap = StrokeCap.Round))
+        drawPath(path, color, style = Stroke(4.dp.toPx(), cap = StrokeCap.Round))
     }
 }

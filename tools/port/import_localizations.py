@@ -10,6 +10,11 @@ ROOT=Path(__file__).resolve().parents[2]
 SOURCE=ROOT/'upstream/Source - SwiftUI/KaleidoPaint/localizations/strings'
 RES=ROOT/'app/src/main/res'
 MAPPING={
+ 'help_quick_start':'Quick Start','help_hide_grid':'HideGrid-tip',
+ 'help_contact':'Contact','help_translators':'Translators',
+ 'contact_questions_pre':'Contact-QuestionsPre','contact_questions':'Contact-Questions',
+ 'contact_questions_post':'Contact-QuestionsPost','contact_more_apps_pre':'Contact-MoreAppsPre','contact_more_apps_post':'Contact-MoreAppsPost',
+ 'background':'New background color','symmetry_title':'Symmetry',
  'new_dot_color':'New dot color','new_line_color':'New line color','new_fill_color':'New fill color',
  'dot_size':'Dot size','line_thickness':'Line thickness','delete_dot':'Delete dot','delete_line':'Delete line','delete_fill':'Delete fill',
  'point_style':'Control point style','rectangle':'Rectangle','image_size':'Image size','transparent_background':'Transparent background',
@@ -27,7 +32,7 @@ MAPPING={
  'help_good_caption':'Subcaption-Good',
  'notation':'Notation','notation_none':'noNotation','notation_orbifold':'orbifold','notation_crystallographic':'crystallographic','help_tutorials':'Tutorials','help_gallery':'Image Gallery','help_gallery_text':'Image-Gallery-text',
 }
-REUSED_KEYS={'lock_drawing': 'LockDrawing', 'unlock': 'UnlockDrawing', 'clear_drawing': 'Clear', 'save': 'Save', 'color_grid': 'Grid', 'help_one_finger': 'OneFinger-tip', 'help_two_fingers': 'TwoFingers-tip'}
+REUSED_KEYS={'lock_drawing': 'LockDrawing', 'unlock': 'UnlockDrawing', 'save': 'Save', 'color_grid': 'Grid', 'help_one_finger': 'OneFinger-tip', 'help_two_fingers': 'TwoFingers-tip'}
 MAPPING.update(REUSED_KEYS)
 LOCALES={'ar':'ar','de':'de','es':'es','fr':'fr','it':'it','ja':'ja','nl':'nl','pt-PT':'pt-rPT',
  'ru':'ru','zh-Hans':'b+zh+Hans','zh-Hant':'b+zh+Hant'}
@@ -52,7 +57,7 @@ existing={e.attrib.get('name'):e for e in base if e.tag=='string'}
 for name,key in MAPPING.items():
  if name not in existing:
   node=ET.SubElement(base,'string',name=name); node.text=quoted(mapped_value(english,key)); existing[name]=node
-for name,key in REUSED_KEYS.items(): existing[name].text=quoted(mapped_value(english,key))
+for name,key in MAPPING.items(): existing[name].text=quoted(mapped_value(english,key))
 required=sorted(name for name,e in existing.items() if e.attrib.get('translatable')!='false' and name not in MAPPING and name!='symmetry_format')
 if '--report' in sys.argv:
  print(json.dumps({name:existing[name].text for name in required},ensure_ascii=False,indent=2));sys.exit(0)

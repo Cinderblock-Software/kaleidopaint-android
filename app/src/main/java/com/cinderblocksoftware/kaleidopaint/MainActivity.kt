@@ -10,10 +10,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -44,9 +42,6 @@ class MainActivity : ComponentActivity() {
         ViewModelProvider(this)[EditorSession::class.java]
     }
     private lateinit var documentActions: DocumentActions
-    private val store
-        get() = session.store
-
     private val document
         get() = session.document
 
@@ -73,22 +68,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         FillAcceleration.initialize(this)
-        documentActions =
-            DocumentActions(
-                this,
-                store,
-                current = { document },
-                backup = {
-                    if (session.canSave)
-                        RenderSnapshot.capture(document)
-                            .model
-                            .encodeFileFormat()
-                            .toByteArray(Charsets.UTF_8)
-                    else store.readRaw()
-                },
-                replace = { next -> session.replace(next) },
-                onError = { storageError = it },
-            )
+        documentActions = DocumentActions(this, session)
         enableEdgeToEdge()
         setContent {
             MaterialTheme(
@@ -111,13 +91,23 @@ class MainActivity : ComponentActivity() {
                         secondaryContainer = Color(0xFFE5E5E7),
                     )
             ) {
-                androidx.compose.runtime.key(document) {
-                    KaleidoPaintApp(
-                        document,
-                        ::save,
-                        documentActions::perform,
-                        documentActions::imageReady,
+                if (session.currentEntry == null)
+                    LibraryScreen(
+                        session,
+                        onImport = { documentActions.perform(FileAction.OPEN) },
+                        onAction = documentActions::entryAction,
                     )
+                else {
+                    BackHandler { documentActions.perform(FileAction.LIBRARY) }
+                    androidx.compose.runtime.key(session.currentEntry!!.id) {
+                        KaleidoPaintApp(
+                            document,
+                            session.currentEntry!!.name,
+                            ::save,
+                            documentActions::perform,
+                            documentActions::imageReady,
+                        )
+                    }
                 }
                 documentActions.Dialogs()
                 storageError?.let { message ->
@@ -140,6 +130,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun KaleidoPaintApp(
     document: KaleidoPaintDocument,
+    drawingName: String,
     onSave: () -> Unit,
     onFileAction: (FileAction) -> Unit,
     onImage: (ByteArray, Boolean) -> Unit,
@@ -150,7 +141,14 @@ fun KaleidoPaintApp(
         BackHandler { showAbout = false }
         AboutScreen(onBack = { showAbout = false })
     } else {
-        DrawingScreen(document, onSave, onFileAction, onImage, onAbout = { showAbout = true })
+        DrawingScreen(
+            document,
+            drawingName,
+            onSave,
+            onFileAction,
+            onImage,
+            onAbout = { showAbout = true },
+        )
     }
 }
 
@@ -158,6 +156,7 @@ fun KaleidoPaintApp(
 @Composable
 fun DrawingScreen(
     document: KaleidoPaintDocument,
+    drawingName: String,
     onSave: () -> Unit,
     onFileAction: (FileAction) -> Unit,
     onImage: (ByteArray, Boolean) -> Unit,
@@ -212,13 +211,7 @@ fun DrawingScreen(
         canvas.requestRender()
         onSave()
     }
-    if (preparingImage)
-        AlertDialog(
-            onDismissRequest = {},
-            title = { Text(stringResource(R.string.working)) },
-            text = { LinearProgressIndicator(Modifier.fillMaxWidth()) },
-            confirmButton = {},
-        )
+    if (preparingImage) WorkingOverlay()
     var shapeStart by remember { mutableStateOf<UnitCellShape?>(null) }
     if (settingsPanel == EditorDialog.SHAPE)
         CellShapeControls(
@@ -238,40 +231,6 @@ fun DrawingScreen(
                 update {
                     document.setUnitCellShape(shape)
                     document.changeCount++
-                }
-            },
-        )
-    if (settingsPanel == EditorDialog.HELP) DrawingHelp { settingsPanel = null }
-    if (settingsPanel == EditorDialog.SMOOTHING)
-        SmoothingControls(
-            synchronized(document) { document.itsSmoothingTolerance },
-            onDismiss = { settingsPanel = null },
-            onApply = { value ->
-                settingsPanel = null
-                update { document.itsSmoothingTolerance = value }
-            },
-        )
-    if (settingsPanel == EditorDialog.CLEAR)
-        AlertDialog(
-            onDismissRequest = { settingsPanel = null },
-            title = { Text(stringResource(R.string.clear_drawing)) },
-            text = { Text(stringResource(R.string.clear_explanation)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        settingsPanel = null
-                        update {
-                            document.changeElementArray(document.itsElements.toList(), emptyList())
-                            document.itsControlHandleHit = null
-                        }
-                    }
-                ) {
-                    Text(stringResource(R.string.clear))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { settingsPanel = null }) {
-                    Text(stringResource(android.R.string.cancel))
                 }
             },
         )
@@ -401,6 +360,15 @@ fun DrawingScreen(
                     }
                 },
             onDismiss = { colorPanel = null },
+            onChange =
+                if (target == ColorTarget.BACKGROUND) null
+                else
+                    { color ->
+                        update {
+                            if (target == ColorTarget.BRUSH) document.itsBrushColor = color
+                            else document.itsFillColor = color
+                        }
+                    },
             onApply = { color ->
                 colorPanel = null
                 update {
@@ -427,6 +395,7 @@ fun DrawingScreen(
         if (canvasReady)
             FloatingEditorChrome(
                 document,
+                drawingName,
                 revision,
                 undo,
                 redo,
@@ -437,8 +406,6 @@ fun DrawingScreen(
                             shapeStart = synchronized(document) { document.getUnitCellShape() }
                             settingsPanel = EditorDialog.SHAPE
                         }
-                        EditorAction.HELP -> settingsPanel = EditorDialog.HELP
-                        EditorAction.CLEAR -> settingsPanel = EditorDialog.CLEAR
                         else ->
                             update {
                                 when (action) {
@@ -453,7 +420,6 @@ fun DrawingScreen(
                                     }
                                     EditorAction.LOCK -> {
                                         document.itsContentIsLocked = !document.itsContentIsLocked
-                                        document.itsTouchMode = TouchMode.draw
                                         document.itsControlHandleHit = null
                                     }
                                     EditorAction.GUIDES ->
@@ -463,8 +429,6 @@ fun DrawingScreen(
                                         document.itsColorBySymmetryFlag =
                                             !document.itsColorBySymmetryFlag
                                     EditorAction.SHAPE,
-                                    EditorAction.HELP,
-                                    EditorAction.CLEAR,
                                     EditorAction.ABOUT -> Unit
                                     EditorAction.REALIGN ->
                                         document.changeUnitCellPlacement(

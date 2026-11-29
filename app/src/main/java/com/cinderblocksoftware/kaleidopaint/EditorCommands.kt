@@ -11,15 +11,12 @@ enum class EditorAction(val reportName: String) {
     COLORS("colors"),
     REALIGN("realign"),
     SHAPE("shape"),
-    HELP("help"),
-    CLEAR("clear"),
     ABOUT("about"),
 }
 
 enum class FileAction {
-    NEW,
     LIBRARY,
-    SNAPSHOT,
+    RENAME,
     OPEN,
     SAVE,
 }
@@ -31,10 +28,7 @@ enum class ColorTarget {
 }
 
 enum class EditorDialog {
-    SHAPE,
-    HELP,
-    CLEAR,
-    SMOOTHING,
+    SHAPE
 }
 
 internal enum class ChromePanel(val colorTarget: ColorTarget? = null) {
@@ -46,4 +40,10 @@ internal enum class ChromePanel(val colorTarget: ColorTarget? = null) {
     SYMMETRY,
     EXPORT,
     HELP,
+    QUICK_START,
+    EDITOR_HELP,
+    TUTORIALS,
+    GALLERY,
+    CONTACT,
+    TRANSLATORS,
 }

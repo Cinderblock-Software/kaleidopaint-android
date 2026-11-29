@@ -55,8 +55,9 @@ internal fun NotationPicker(
     ) {
         Text(stringResource(R.string.notation), style = MaterialTheme.typography.bodyMedium)
         Box {
+            // The trailing mark shows this is a menu, like the export panel's image size.
             Text(
-                stringResource(notation.label),
+                stringResource(notation.label) + " ⌃",
                 color = EditorBlue,
                 modifier = Modifier.clickable { expanded = true }.padding(vertical = 6.dp),
             )
@@ -68,6 +69,7 @@ internal fun NotationPicker(
                 WallpaperGroupNotation.entries.forEach { choice ->
                     DropdownMenuItem(
                         text = { Text(stringResource(choice.label), color = EditorBlue) },
+                        leadingIcon = { if (choice == notation) Text("✓", color = EditorBlue) },
                         onClick = {
                             expanded = false
                             onChange(choice)

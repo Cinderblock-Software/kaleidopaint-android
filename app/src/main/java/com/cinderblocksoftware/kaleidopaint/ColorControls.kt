@@ -48,15 +48,20 @@ internal fun fromSRGBHex(hex: String): LinearDisplayP3Color {
     return LinearDisplayP3Color(p3.x, p3.y, p3.z, 1.0)
 }
 
-/** Draft settings are committed only on Apply; Cancel never changes a document. */
+/**
+ * Original color-well flow: live setting/draft updates, or explicit confirmation for a standalone
+ * draft.
+ */
 @Composable
 fun ColorControls(
     title: String,
     initial: LinearDisplayP3Color,
     onDismiss: () -> Unit,
     onApply: (LinearDisplayP3Color) -> Unit,
+    onChange: ((LinearDisplayP3Color) -> Unit)? = null,
 ) {
-    val initialHex = remember { toSRGBHex(initial) }
+    val startingColor = remember { initial }
+    val initialHex = remember { toSRGBHex(startingColor) }
     var hex by remember { mutableStateOf(initialHex) }
     val hsv = remember {
         FloatArray(3).also {
@@ -75,6 +80,13 @@ fun ColorControls(
     var tab by remember { mutableIntStateOf(0) }
     val palette = remember { editorColorGrid() }
     val valid = hex.matches(Regex("[0-9A-Fa-f]{6}"))
+    val latestChange by rememberUpdatedState(onChange)
+    LaunchedEffect(hex) {
+        if (valid)
+            latestChange?.invoke(
+                if (hex.equals(initialHex, true)) startingColor else fromSRGBHex(hex)
+            )
+    }
     fun setHex(value: String) {
         hex = value
         if (value.matches(Regex("[0-9A-Fa-f]{6}"))) {
@@ -95,6 +107,7 @@ fun ColorControls(
     }
     EditorSheet(
         onDismissRequest = onDismiss,
+        closeLabel = if (onChange != null) stringResource(R.string.done) else null,
         title = { Text(title, style = MaterialTheme.typography.titleMedium) },
         text = {
             Column(Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState())) {
@@ -282,21 +295,24 @@ fun ColorControls(
             }
         },
         confirmButton = {
-            TextButton(
-                enabled = valid,
-                onClick = {
-                    // Opening and applying a dialog without changing color must not clip
-                    // an existing P3 color to sRGB or quantize it to 8-bit channels.
-                    val color =
-                        if (hex.equals(initialHex, ignoreCase = true)) initial else fromSRGBHex(hex)
-                    onApply(color)
-                },
-            ) {
-                Text(stringResource(R.string.apply))
-            }
+            if (onChange == null)
+                TextButton(
+                    enabled = valid,
+                    onClick = {
+                        // Opening and applying a dialog without changing color must not clip
+                        // an existing P3 color to sRGB or quantize it to 8-bit channels.
+                        val color =
+                            if (hex.equals(initialHex, ignoreCase = true)) initial
+                            else fromSRGBHex(hex)
+                        onApply(color)
+                    },
+                ) {
+                    Text(stringResource(R.string.apply))
+                }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) }
+            if (onChange == null)
+                TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) }
         },
     )
 }

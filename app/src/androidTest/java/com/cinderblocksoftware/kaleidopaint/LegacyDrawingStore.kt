@@ -6,7 +6,7 @@ import android.util.AtomicFile
 import com.cinderblocksoftware.kaleidopaint.geometry.*
 import java.io.File
 
-/** Current autosave plus private snapshots kept before switching drawings. */
+/** Legacy store fixture for pre-library migration regression tests; excluded from the app. */
 class DrawingStore(private val directory: File) {
     companion object {
         private val currentFileLock = Any()

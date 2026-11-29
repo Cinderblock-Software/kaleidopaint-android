@@ -95,32 +95,32 @@ internal fun OriginalSlider(
             .pointerInput(range, rtl) {
                 detectTapGestures(
                     onTap = {
-                        select(it.x, size.width, 3.dp.toPx())
+                        select(it.x, size.width, 13.dp.toPx())
                         finish()
                     }
                 )
             }
             .pointerInput(range, rtl) {
                 detectDragGestures(
-                    onDragStart = { select(it.x, size.width, 3.dp.toPx()) },
+                    onDragStart = { select(it.x, size.width, 13.dp.toPx()) },
                     onDragEnd = { finish() },
                     onDragCancel = { finish() },
                 ) { event, _ ->
                     event.consume()
-                    select(event.position.x, size.width, 3.dp.toPx())
+                    select(event.position.x, size.width, 13.dp.toPx())
                 }
             }
     ) {
-        val margin = 3.dp.toPx()
+        val margin = 13.dp.toPx()
         val y = size.height / 2
         val t = ((value - range.start) / (range.endInclusive - range.start)).coerceIn(0f, 1f)
         val x = margin + (size.width - 2 * margin) * (if (rtl) 1 - t else t)
-        drawLine(Color(0xFFE5E5EA), Offset(margin, y), Offset(size.width - margin, y), 6.dp.toPx())
+        drawLine(Color(0xFFE5E5EA), Offset(margin, y), Offset(size.width - margin, y), 4.dp.toPx())
         drawLine(
             EditorBlue,
             Offset(if (rtl) size.width - margin else margin, y),
             Offset(x, y),
-            6.dp.toPx(),
+            4.dp.toPx(),
         )
         for (marker in markers) {
             val m = ((marker - range.start) / (range.endInclusive - range.start)).coerceIn(0f, 1f)
@@ -132,18 +132,8 @@ internal fun OriginalSlider(
                 2.dp.toPx(),
             )
         }
-        drawRoundRect(
-            Color(0x18000000),
-            Offset(x - 19.dp.toPx(), y - 11.dp.toPx()),
-            androidx.compose.ui.geometry.Size(38.dp.toPx(), 26.dp.toPx()),
-            androidx.compose.ui.geometry.CornerRadius(13.dp.toPx()),
-        )
-        drawRoundRect(
-            Color.White,
-            Offset(x - 18.dp.toPx(), y - 12.dp.toPx()),
-            androidx.compose.ui.geometry.Size(36.dp.toPx(), 24.dp.toPx()),
-            androidx.compose.ui.geometry.CornerRadius(12.dp.toPx()),
-        )
+        drawCircle(Color(0x18000000), 14.dp.toPx(), Offset(x, y + 1.dp.toPx()))
+        drawCircle(Color.White, 13.dp.toPx(), Offset(x, y))
     }
 }
 
@@ -201,17 +191,22 @@ internal fun OriginalModes(label: String, previous: Boolean, onPrevious: (Boolea
 internal fun ExistingColors(
     colors: List<LinearDisplayP3Color>,
     selected: LinearDisplayP3Color,
+    compact: Boolean = false,
     onColor: (LinearDisplayP3Color) -> Unit,
 ) {
     val unique = colors.distinct()
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(
+        Modifier.heightIn(max = if (compact) 78.dp else 400.dp)
+            .verticalScroll(rememberScrollState()),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
         unique
             .chunked(
                 if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600) 6
                 else 5
             )
             .forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(0.dp)) {
                     row.forEach { color ->
                         val hex = toSRGBHex(color)
                         val label = stringResource(R.string.color_hex_format, hex)
@@ -219,13 +214,9 @@ internal fun ExistingColors(
                             Modifier.size(32.dp)
                                 .background(
                                     Color(android.graphics.Color.parseColor("#$hex")),
-                                    RoundedCornerShape(4.dp),
+                                    androidx.compose.ui.graphics.RectangleShape,
                                 )
-                                .border(
-                                    if (color == selected) 2.dp else .5.dp,
-                                    if (color == selected) EditorBlue else Color.LightGray,
-                                    RoundedCornerShape(4.dp),
-                                )
+                                .border(1.dp, Color.Black)
                                 .clickable(role = Role.Button) { onColor(color) }
                                 .semantics {
                                     contentDescription = label
@@ -235,5 +226,62 @@ internal fun ExistingColors(
                     }
                 }
             }
+    }
+}
+
+/** Upstream ThicknessPalette: exact values, midpoint tap ranges and a separate current marker. */
+@Composable
+internal fun ThicknessPalette(
+    values: List<Double>,
+    current: Double,
+    label: String,
+    onSelect: (Double) -> Unit,
+) {
+    val used = values.distinct().sorted()
+    fun position(value: Double) =
+        ((kotlin.math.log2(value / gDefaultThickness) + 2.8) / 4.8).toFloat().coerceIn(0f, 1f)
+    BoxWithConstraints(Modifier.width(256.dp).height(32.dp)) {
+        val track = maxWidth - 26.dp
+        Canvas(Modifier.fillMaxSize()) {
+            val margin = 113.dp.toPx()
+            val length = size.width - 2 * margin
+            drawLine(
+                Color(0xC4DFDFDF),
+                Offset(margin, size.height / 2),
+                Offset(size.width - margin, size.height / 2),
+                4.dp.toPx(),
+            )
+            for (value in used) {
+                val x = margin + length * position(value)
+                drawRoundRect(
+                    Color(0xFF00BF40),
+                    Offset(x - 2.dp.toPx(), 4.dp.toPx()),
+                    androidx.compose.ui.geometry.Size(4.dp.toPx(), 20.dp.toPx()),
+                    androidx.compose.ui.geometry.CornerRadius(2.dp.toPx()),
+                )
+            }
+            val x = margin + length * position(current)
+            drawRect(
+                Color.Blue,
+                Offset(x - 1.dp.toPx(), 0f),
+                androidx.compose.ui.geometry.Size(2.dp.toPx(), size.height),
+            )
+        }
+        used.forEachIndexed { index, value ->
+            val left = if (index == 0) 0f else (position(used[index - 1]) + position(value)) / 2
+            val right =
+                if (index == used.lastIndex) 1f
+                else (position(value) + position(used[index + 1])) / 2
+            Box(
+                Modifier.offset(x = 13.dp + track * left)
+                    .width(track * (right - left))
+                    .height(32.dp)
+                    .clickable(role = Role.Button) { onSelect(value) }
+                    .semantics {
+                        contentDescription = "$label: $value"
+                        selected = value == current
+                    }
+            )
+        }
     }
 }

@@ -130,7 +130,7 @@ internal fun OriginalExportPanel(
         // Display the rendered drawing over light gray so transparent regions
         // remain visible, as in GeometryGamesExportView.
         Box(
-            Modifier.size(256.dp).background(Color(0xFFF0F0F0)),
+            Modifier.size(256.dp).background(Color(0xFFEFEFEF)),
             contentAlignment = Alignment.Center,
         ) {
             val image = preview

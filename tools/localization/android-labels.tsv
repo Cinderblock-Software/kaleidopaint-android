@@ -5,7 +5,6 @@ about_original_heading|Das Original|El original|L’original|L’originale|オ�
 about_source_heading|Quellcode|Código fuente|Code source|Codice sorgente|ソースコード|Broncode|Código-fonte|Исходный код|源代码|原始碼|الشيفرة المصدرية
 about_privacy_heading|Datenschutzerklärung|Política de privacidad|Politique de confidentialité|Informativa sulla privacy|プライバシーポリシー|Privacybeleid|Política de privacidade|Политика конфиденциальности|隐私政策|隱私權政策|سياسة الخصوصية
 back|Zurück|Atrás|Retour|Indietro|戻る|Terug|Voltar|Назад|返回|返回|رجوع
-background|Hintergrund|Fondo|Fond|Sfondo|背景|Achtergrond|Fundo|Фон|背景|背景|الخلفية
 brightness|Helligkeit|Brillo|Luminosité|Luminosità|明るさ|Helderheid|Luminosidade|Яркость|亮度|亮度|السطوع
 brush|Pinsel|Pincel|Pinceau|Pennello|ブラシ|Penseel|Pincel|Кисть|画笔|畫筆|الفرشاة
 cell_shape|Zellform|Forma de celda|Forme de la maille|Forma della cella|単位胞の形|Celvorm|Forma da célula|Форма ячейки|晶胞形状|晶胞形狀|شكل الخلية
@@ -19,12 +18,9 @@ drawing_name_default|Zeichnung|Dibujo|Dessin|Disegno|描画|Tekening|Desenho|Р�
 edit_element|Element bearbeiten|Editar elemento|Modifier l’élément|Modifica elemento|要素を編集|Element bewerken|Editar elemento|Изменить элемент|编辑元素|編輯元素|تعديل العنصر
 export_image|Bild exportieren|Exportar imagen|Exporter l’image|Esporta immagine|画像を書き出す|Afbeelding exporteren|Exportar imagem|Экспорт изображения|导出图像|匯出影像|تصدير صورة
 help|Hilfe|Ayuda|Aide|Aiuto|ヘルプ|Help|Ajuda|Справка|帮助|說明|المساعدة
-help_android|Android-Bedienung|Controles de Android|Commandes Android|Comandi Android|Androidの操作|Android-bediening|Controlos Android|Управление в Android|Android 操作|Android 操作|عناصر تحكم Android
 hex_color|Hex-Farbe|Color hexadecimal|Couleur hexadécimale|Colore esadecimale|16進数の色|Hexkleur|Cor hexadecimal|Цвет HEX|十六进制颜色|十六進位顏色|اللون الست عشري
 hue|Farbton|Tono|Teinte|Tonalità|色相|Tint|Tonalidade|Цветовой тон|色相|色相|درجة اللون
 keep_copy|Kopie behalten|Guardar una copia|Conserver une copie|Conserva una copia|コピーを保存|Kopie bewaren|Guardar uma cópia|Сохранить копию|保留副本|保留副本|حفظ نسخة
-less|Weniger|Menos|Moins|Meno|弱く|Minder|Menos|Меньше|较弱|較弱|أقل
-more|Mehr|Más|Plus|Più|強く|Meer|Mais|Больше|较强|較強|أكثر
 new_drawing|Neue Zeichnung|Nuevo dibujo|Nouveau dessin|Nuovo disegno|新しい描画|Nieuwe tekening|Novo desenho|Новый рисунок|新建绘图|新增繪圖|رسم جديد
 open_drawing|Zeichnung öffnen|Abrir dibujo|Ouvrir un dessin|Apri disegno|描画を開く|Tekening openen|Abrir desenho|Открыть рисунок|打开绘图|開啟繪圖|فتح رسم
 redo|Wiederholen|Rehacer|Rétablir|Ripristina|やり直す|Opnieuw|Refazer|Повторить|重做|重做|إعادة
@@ -41,3 +37,12 @@ color_spectrum|Spektrum|Espectro|Spectre|Spettro|スペクトル|Spectrum|Espect
 color_sliders|Regler|Reguladores|Curseurs|Cursori|スライダ|Schuifregelaars|Controlos|Ползунки|滑块|滑桿|أشرطة التمرير
 new_values|Neu|Nuevo|Nouveau|Nuovo|新規|Nieuw|Novo|Новый|新建|新增|جديد
 used_values|Verwendet|En uso|Utilisé|In uso|使用中|In gebruik|Em uso|Используется|已使用|使用中|مستخدم
+library_open_from|Öffnen aus…|Abrir desde…|Ouvrir depuis…|Apri da…|ファイルを開く…|Openen vanuit…|Abrir de…|Открыть из…|从其他位置打开…|從其他位置打開…|فتح من…
+library_rename|Umbenennen|Cambiar nombre|Renommer|Rinomina|名前を変更|Naam wijzigen|Mudar nome|Переименовать|重命名|重新命名|إعادة تسمية
+library_duplicate|Duplizieren|Duplicar|Dupliquer|Duplica|複製|Dupliceren|Duplicar|Дублировать|创建副本|製作副本|إنشاء نسخة
+library_share|Teilen|Compartir|Partager|Condividi|共有|Delen|Partilhar|Поделиться|分享|分享|مشاركة
+library_delete|Löschen|Eliminar|Supprimer|Elimina|削除|Verwijderen|Apagar|Удалить|删除|刪除|حذف
+library_create|Dokument erstellen|Crear documento|Créer un document|Crea documento|書類を作成|Maak document aan|Criar documento|Создать документ|创建文稿|製作文件|إنشاء مستند
+library_search|Suchen|Buscar|Rechercher|Cerca|検索|Zoeken|Pesquisar|Поиск|搜索|搜尋|بحث
+library_date|Datum|Fecha|Date|Data|日付|Datum|Data|Дата|日期|日期|التاريخ
+library_name|Name|Nombre|Nom|Nome|名前|Naam|Nome|Имя|名称|名稱|الاسم

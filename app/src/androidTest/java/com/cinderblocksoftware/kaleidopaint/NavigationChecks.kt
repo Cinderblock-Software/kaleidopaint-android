@@ -2,20 +2,20 @@
 package com.cinderblocksoftware.kaleidopaint
 
 import android.app.Instrumentation
-import android.content.Intent
 import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
 import com.cinderblocksoftware.kaleidopaint.geometry.*
-import java.io.File
 import kotlin.math.abs
 import kotlin.math.sqrt
 
 /** Native navigation checks, invoked by the general instrumentation runner. */
 internal class NavigationChecks(private val test: Instrumentation) {
+    private lateinit var fixture: TestDrawing
+
     private fun load() =
         KaleidoPaintDocument().apply {
-            decodeFileFormat(File(test.targetContext.filesDir, "current.kaleidopaint").readText())
+            decodeFileFormat(fixture.file().readText())
         }
 
     private fun length(v: Double2) = sqrt(v.x * v.x + v.y * v.y)
@@ -92,56 +92,42 @@ internal class NavigationChecks(private val test: Instrumentation) {
     }
 
     fun run(): String {
-        val activity =
-            test.startActivitySync(
-                Intent(test.targetContext, MainActivity::class.java)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            ) as MainActivity
-        test.waitForIdleSync()
-        val focused = java.util.concurrent.atomic.AtomicBoolean(false)
-        for (attempt in 0 until 100) {
-            test.runOnMainSync { focused.set(activity.hasWindowFocus()) }
-            if (focused.get()) break
-            SystemClock.sleep(50)
+        fixture = TestDrawing(test)
+        try {
+            val activity = fixture.activity
+            test.waitForIdleSync()
+            val before = load()
+            val originalCount = before.itsElements.size
+            val initial = before.itsUnitCellPlacement.copy()
+            gesture(350f to 1000f, 650f to 1000f, 430f to 1100f, 730f to 1100f)
+            val panned = load()
+            check(panned.itsElements.size == originalCount) { "Pan created drawing elements" }
+            check(
+                abs(
+                    length(initial.itsTranslations[0]) -
+                        length(panned.itsUnitCellPlacement.itsTranslations[0])
+                ) < 1e-8
+            )
+            check(initial.itsCorner != panned.itsUnitCellPlacement.itsCorner) {
+                "Pan did not move the cell"
+            }
+            gesture(350f to 1000f, 650f to 1000f, 275f to 1000f, 725f to 1000f)
+            val zoomed = load()
+            check(zoomed.itsElements.size == originalCount) { "Pinch created drawing elements" }
+            val ratio =
+                length(zoomed.itsUnitCellPlacement.itsTranslations[0]) /
+                    length(initial.itsTranslations[0])
+            check(abs(ratio - 1.5) < 1e-6) { "Unexpected pinch scale: $ratio" }
+            gesture(350f to 1000f, 650f to 1000f, 500f to 1150f, 500f to 850f)
+            val rotated = load()
+            check(rotated.itsElements.size == originalCount) { "Rotation created drawing elements" }
+            val a = zoomed.itsUnitCellPlacement.itsTranslations[0]
+            val b = rotated.itsUnitCellPlacement.itsTranslations[0]
+            val dot = (a.x * b.x + a.y * b.y) / (length(a) * length(b))
+            check(abs(dot) < 1e-6) { "Rotation was not a quarter turn: cosine=$dot" }
+            return "pan, 1.5x pinch, 90-degree rotation, no stray strokes: PASS"
+        } finally {
+            fixture.close()
         }
-        check(focused.get()) { "Drawing activity never gained input focus" }
-        test.runOnMainSync {
-            androidx.lifecycle
-                .ViewModelProvider(activity)[EditorSession::class.java]
-                .requestSave(immediate = true)
-        }
-        val saved = File(test.targetContext.filesDir, "current.kaleidopaint")
-        val deadline = System.nanoTime() + 5_000_000_000L
-        while (!saved.exists() && System.nanoTime() < deadline) SystemClock.sleep(20)
-        val before = load()
-        val originalCount = before.itsElements.size
-        val initial = before.itsUnitCellPlacement.copy()
-        gesture(350f to 1000f, 650f to 1000f, 430f to 1100f, 730f to 1100f)
-        val panned = load()
-        check(panned.itsElements.size == originalCount) { "Pan created drawing elements" }
-        check(
-            abs(
-                length(initial.itsTranslations[0]) -
-                    length(panned.itsUnitCellPlacement.itsTranslations[0])
-            ) < 1e-8
-        )
-        check(initial.itsCorner != panned.itsUnitCellPlacement.itsCorner) {
-            "Pan did not move the cell"
-        }
-        gesture(350f to 1000f, 650f to 1000f, 275f to 1000f, 725f to 1000f)
-        val zoomed = load()
-        check(zoomed.itsElements.size == originalCount) { "Pinch created drawing elements" }
-        val ratio =
-            length(zoomed.itsUnitCellPlacement.itsTranslations[0]) /
-                length(initial.itsTranslations[0])
-        check(abs(ratio - 1.5) < 1e-6) { "Unexpected pinch scale: $ratio" }
-        gesture(350f to 1000f, 650f to 1000f, 500f to 1150f, 500f to 850f)
-        val rotated = load()
-        check(rotated.itsElements.size == originalCount) { "Rotation created drawing elements" }
-        val a = zoomed.itsUnitCellPlacement.itsTranslations[0]
-        val b = rotated.itsUnitCellPlacement.itsTranslations[0]
-        val dot = (a.x * b.x + a.y * b.y) / (length(a) * length(b))
-        check(abs(dot) < 1e-6) { "Rotation was not a quarter turn: cosine=$dot" }
-        return "pan, 1.5x pinch, 90-degree rotation, no stray strokes: PASS"
     }
 }

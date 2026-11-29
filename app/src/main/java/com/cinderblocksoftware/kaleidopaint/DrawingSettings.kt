@@ -6,51 +6,12 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.cinderblocksoftware.kaleidopaint.geometry.Rigidity
 import com.cinderblocksoftware.kaleidopaint.geometry.UnitCellShape
 import kotlin.math.abs
 import kotlin.math.log2
 import kotlin.math.pow
-
-@Composable
-fun SmoothingControls(initial: Double, onDismiss: () -> Unit, onApply: (Double) -> Unit) {
-    var value by remember { mutableFloatStateOf(initial.toFloat().coerceIn(.001f, .016f)) }
-    var changed by remember { mutableStateOf(false) }
-    val label = stringResource(R.string.line_smoothing)
-    EditorSheet(
-        onDismissRequest = onDismiss,
-        title = { Text(label) },
-        text = {
-            Column {
-                Text(stringResource(R.string.smoothing_explanation))
-                Slider(
-                    value = value,
-                    onValueChange = {
-                        value = it
-                        changed = true
-                    },
-                    valueRange = 0.001f..0.016f,
-                    modifier = Modifier.semantics { contentDescription = label },
-                )
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(stringResource(R.string.less))
-                    Text(stringResource(R.string.more))
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = { onApply(if (changed) value.toDouble() else initial) }) {
-                Text(stringResource(R.string.apply))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) }
-        },
-    )
-}
 
 /** Original ShapePanel: two centered live sliders, captions below, no added action form. */
 @Composable

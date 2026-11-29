@@ -88,6 +88,7 @@ fun ElementControls(
                     ExistingColors(
                         document.itsElements.map { it.itsColor } + document.itsBackgroundColor,
                         draftColor,
+                        compact = true,
                     ) {
                         draftColor = it
                     }
@@ -143,23 +144,23 @@ fun ElementControls(
                             .distinct()
                             .sorted()
                     val factor = log2(width / gDefaultThickness).toFloat()
-                    OriginalSlider(
-                        factor,
-                        -2.8f..2f,
-                        widthLabel,
-                        Modifier.width(256.dp),
-                        markers =
-                            if (widthPrevious) used.map { log2(it / gDefaultThickness).toFloat() }
-                            else emptyList(),
-                        onChange = { v ->
-                            width =
-                                if (widthPrevious && used.isNotEmpty())
-                                    used.minBy { abs(log2(it / gDefaultThickness) - v) }
-                                else gDefaultThickness * 2.0.pow(v.toDouble())
-                            onWidth(width, matchWidth, false)
-                        },
-                        onFinished = { onWidth(width, matchWidth, true) },
-                    )
+                    if (widthPrevious)
+                        ThicknessPalette(used, width, widthLabel) {
+                            width = it
+                            onWidth(it, matchWidth, true)
+                        }
+                    else
+                        OriginalSlider(
+                            factor,
+                            -2.8f..2f,
+                            widthLabel,
+                            Modifier.width(256.dp),
+                            onChange = { value ->
+                                width = gDefaultThickness * 2.0.pow(value.toDouble())
+                                onWidth(width, matchWidth, false)
+                            },
+                            onFinished = { onWidth(width, matchWidth, true) },
+                        )
                     OriginalCheck(stringResource(R.string.match_width), matchWidth) {
                         matchWidth = it
                     }
@@ -177,22 +178,57 @@ fun ElementControls(
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
                             Text(stringResource(R.string.point_style))
-                            TextButton(onClick = onNodeType) {
-                                Text(
-                                    stringResource(
-                                        if (node.itsNodeType == SplineNodeType.corner)
-                                            R.string.make_smooth
-                                        else R.string.make_corner
+                            var expanded by remember { mutableStateOf(false) }
+                            Box {
+                                TextButton(onClick = { expanded = true }) {
+                                    Text(
+                                        stringResource(
+                                            if (node.itsNodeType == SplineNodeType.corner)
+                                                R.string.make_corner
+                                            else R.string.make_smooth
+                                        ) + " ⌃"
                                     )
-                                )
+                                }
+                                DropdownMenu(
+                                    expanded,
+                                    onDismissRequest = { expanded = false },
+                                    containerColor = Color.White,
+                                ) {
+                                    for (type in SplineNodeType.entries) {
+                                        DropdownMenuItem(
+                                            text = {
+                                                Text(
+                                                    stringResource(
+                                                        if (type == SplineNodeType.corner)
+                                                            R.string.make_corner
+                                                        else R.string.make_smooth
+                                                    ),
+                                                    color = EditorBlue,
+                                                )
+                                            },
+                                            leadingIcon = {
+                                                if (type == node.itsNodeType)
+                                                    Text("✓", color = EditorBlue)
+                                            },
+                                            onClick = {
+                                                expanded = false
+                                                if (type != node.itsNodeType) onNodeType()
+                                            },
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
                     if (curve.itsSpline.itsNodes.size > 2)
-                        TextButton(onClick = onDeleteNode) {
-                            Text(stringResource(R.string.delete_point))
+                        TextButton(onClick = onDeleteNode, modifier = Modifier.fillMaxWidth()) {
+                            Text(stringResource(R.string.delete_point), Modifier.weight(1f))
+                            EditorGlyph("minus", modifier = Modifier.size(20.dp))
                         }
-                    TextButton(onClick = onSplitNode) { Text(stringResource(R.string.split_point)) }
+                    TextButton(onClick = onSplitNode, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.split_point), Modifier.weight(1f))
+                        EditorGlyph("plus", modifier = Modifier.size(20.dp))
+                    }
                 }
             EditorCard {
                 Row(
@@ -221,6 +257,7 @@ fun ElementControls(
             colorLabel,
             draftColor,
             onDismiss = { picking = false },
+            onChange = { draftColor = it },
             onApply = { color ->
                 draftColor = color
                 picking = false
