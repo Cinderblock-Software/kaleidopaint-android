@@ -136,4 +136,5 @@
     <string name="color_green">"Groen"</string>
     <string name="color_blue">"Blauw"</string>
     <string name="color_sample_failed">"Deze kleur kon niet worden gekozen. Probeer het opnieuw."</string>
+    <string name="about_icon_credit">"Pictogram door Amber van Hoek."</string>
 </resources>

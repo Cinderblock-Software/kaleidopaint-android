@@ -66,7 +66,7 @@ fun AboutScreen(onBack: () -> Unit) {
                 Image(
                     painter = painterResource(R.drawable.kaleidopaint_icon),
                     contentDescription = null,
-                    //	The artwork has opaque white corners;  round them off.
+                    //	The icon has opaque white corners;  round them off.
                     modifier = Modifier.size(96.dp).clip(RoundedCornerShape(percent = 22)),
                 )
                 Text(
@@ -79,6 +79,11 @@ fun AboutScreen(onBack: () -> Unit) {
                 )
                 Text(
                     text = stringResource(R.string.about_credit),
+                    style = MaterialTheme.typography.bodyLarge,
+                    textAlign = TextAlign.Center,
+                )
+                Text(
+                    text = stringResource(R.string.about_icon_credit),
                     style = MaterialTheme.typography.bodyLarge,
                     textAlign = TextAlign.Center,
                 )

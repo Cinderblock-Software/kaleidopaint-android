@@ -136,4 +136,5 @@
     <string name="color_green">"绿色"</string>
     <string name="color_blue">"蓝色"</string>
     <string name="color_sample_failed">"无法拾取此颜色。请重试。"</string>
+    <string name="about_icon_credit">"图标由 Amber van Hoek 绘制。"</string>
 </resources>

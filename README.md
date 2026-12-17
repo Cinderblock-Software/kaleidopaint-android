@@ -35,5 +35,7 @@ License, version 2 or later; see `upstream/TermsOfUse.txt` and `upstream/GPL.txt
 This port is free software under the GNU General Public License, version 3 or
 later; see [LICENSE](LICENSE).
 
+The icon was drawn by Amber van Hoek.
+
 The GPL does not cover the name or the icon. They are used here, as "KaleidoPaint
 for Android", with the original author's permission.

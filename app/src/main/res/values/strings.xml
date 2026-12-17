@@ -149,4 +149,5 @@
     <string name="color_green">"Green"</string>
     <string name="color_blue">"Blue"</string>
     <string name="color_sample_failed">"Could not sample this color. Try again."</string>
+    <string name="about_icon_credit">"Icon by Amber van Hoek."</string>
 </resources>

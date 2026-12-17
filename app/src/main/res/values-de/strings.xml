@@ -136,4 +136,5 @@
     <string name="color_green">"Grün"</string>
     <string name="color_blue">"Blau"</string>
     <string name="color_sample_failed">"Diese Farbe konnte nicht aufgenommen werden. Versuche es erneut."</string>
+    <string name="about_icon_credit">"Symbol von Amber van Hoek."</string>
 </resources>

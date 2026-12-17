@@ -136,4 +136,5 @@
     <string name="color_green">"Зелёный"</string>
     <string name="color_blue">"Синий"</string>
     <string name="color_sample_failed">"Не удалось взять этот цвет. Повторите попытку."</string>
+    <string name="about_icon_credit">"Автор значка — Amber van Hoek."</string>
 </resources>

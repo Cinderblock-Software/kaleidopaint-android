@@ -15,3 +15,5 @@ On 2026-11-10 Jeff Weeks agreed to:
 
 The correspondence itself is kept by Cinderblock Software and is not part of
 this repository.
+
+The icon was drawn by Amber van Hoek. It is used with Jeff Weeks’s permission.

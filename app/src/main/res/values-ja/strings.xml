@@ -136,4 +136,5 @@
     <string name="color_green">"緑"</string>
     <string name="color_blue">"青"</string>
     <string name="color_sample_failed">"この色を取得できませんでした。もう一度お試しください。"</string>
+    <string name="about_icon_credit">"アイコン制作：Amber van Hoek。"</string>
 </resources>
